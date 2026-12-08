@@ -18,14 +18,23 @@ final class QuoteViewModel {
     private var loadedUserID: UUID?
     
     // MARK: - Guardar citas
-    func saveQuote(userBookId: UUID, content: String, pageNumber: Int?, sourceType: SourceTypeQuote) async throws {
+    func saveQuote(book: UserLibraryBook, content: String, pageNumber: Int?, sourceType: SourceTypeQuote) async throws {
         let param = CreateQuoteParams(
-            userBookId: userBookId,
+            userBookId: book.userBookId,
             content: content,
             pageNumber: pageNumber,
             sourceType: sourceType
         )
-        let newQuote = try await quoteService.saveQuote(request: param)
+        var newQuote = try await quoteService.saveQuote(request: param)
+        // Insert responses omit joined metadata. Use the book already displayed
+        // so both collections can show the source immediately, without a reload.
+        newQuote.bookContext = QuoteBookContext(
+            book: QuoteBookInfo(title: book.book.title),
+            edition: QuoteEditionInfo(
+                coverURL: book.edition.coverUrl,
+                numberOfPages: book.edition.numberOfPages
+            )
+        )
         quotes.append(newQuote)
         // Keep the profile collection in sync with the book detail collection.
         // Both screens share this view model, so returning to ProfileView is immediate.

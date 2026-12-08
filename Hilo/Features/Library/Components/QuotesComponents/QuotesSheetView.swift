@@ -139,9 +139,7 @@ struct QuotesSheetView: View {
             .tint(.colorPrimary)
 
             Button {
-                capturedImage = nil
-                sourceType = .ocr
-                showOCRFlow = true
+                openCamera()
             } label: {
                 Label(
                     String(localized: "quote_scan_camera"),
@@ -175,9 +173,16 @@ struct QuotesSheetView: View {
                 }
             },
             onCamera: {
-                mode = .ocr
+                openCamera()
             }
         )
+    }
+
+    private func openCamera() {
+        guard !isSaving else { return }
+        capturedImage = nil
+        ocrStep = .camera
+        showOCRFlow = true
     }
 
     // MARK: - Guardar cita
@@ -191,7 +196,7 @@ struct QuotesSheetView: View {
         defer { isSaving = false }
 
         try await quoteViewModel.saveQuote(
-            userBookId: userBookId,
+            book: bookDetail,
             content: input.content,
             pageNumber: input.pageNumber,
             sourceType: sourceType
