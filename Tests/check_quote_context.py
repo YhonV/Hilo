@@ -31,6 +31,15 @@ source += r'''
         joined["user_book"] = NSNull()
         let missing = try decode(joined)
         assert(missing.bookContext == nil)
+        let cleared = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            UpdateQuoteParams(content: "Edited", pageNumber: nil)
+        )) as! [String: Any]
+        assert(cleared["page_number"] is NSNull, "Clearing a page must send null, not omit the field")
+        let numbered = try JSONSerialization.jsonObject(with: JSONEncoder().encode(
+            UpdateQuoteParams(content: "Edited", pageNumber: 42)
+        )) as! [String: Any]
+        assert(numbered["page_number"] as? Int == 42)
+        print("PASS: clearing and setting quote pages")
         print("PASS: plain quotes, joined book/edition, missing cover and unavailable book relation")
     }
 }

@@ -20,8 +20,8 @@ final class StorageService {
         try await supabase.storage
             .from("avatars")
             .upload(
-                path: path,
-                file: imageData,
+                path,
+                data: imageData,
                 options: FileOptions(
                     cacheControl: "3600",
                     contentType: "image/jpeg",

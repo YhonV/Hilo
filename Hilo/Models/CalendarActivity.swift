@@ -7,6 +7,21 @@
 import SwiftUI
 import Foundation
 
+/// Database calendar days have no UTC offset. Decode them in the reader's time zone.
+nonisolated enum ReadingDay {
+    static func parse(_ value: String) -> Date? {
+        let parts = value.split(separator: "-", omittingEmptySubsequences: false)
+        guard parts.count == 3, parts[0].count == 4, parts[1].count == 2, parts[2].count == 2,
+              let year = Int(parts[0]), let month = Int(parts[1]), let day = Int(parts[2]) else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .autoupdatingCurrent
+        // Midnight can be skipped on the first day of daylight saving time.
+        let components = DateComponents(year: year, month: month, day: day, hour: 12)
+        guard components.isValidDate(in: calendar), let date = calendar.date(from: components) else { return nil }
+        return calendar.startOfDay(for: date)
+    }
+}
+
 struct CalendarActivity: Decodable {
     var date: Date
     var userBookId: UUID
@@ -27,12 +42,7 @@ struct CalendarActivity: Decodable {
 
         let dateString = try container.decode(String.self, forKey: .date)
 
-        let formatter = DateFormatter()
-        formatter.calendar = Calendar(identifier: .gregorian)
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-MM-dd"
-
-        guard let parsedDate = formatter.date(from: dateString) else {
+        guard let parsedDate = ReadingDay.parse(dateString) else {
             throw DecodingError.dataCorruptedError(
                 forKey: .date,
                 in: container,

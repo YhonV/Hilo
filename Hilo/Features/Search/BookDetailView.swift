@@ -10,6 +10,7 @@ import Nuke
 struct BookDetailView: View {
     let book: Book
     @State private var isLoading: Bool = false
+    @State private var saveErrorMessage: String?
     @State private var showReadingStatusOptions: Bool = false
     @State private var isDescriptionExpanded = false
     @State private var bookDetailViewModel: BookDetailViewModel
@@ -71,9 +72,7 @@ struct BookDetailView: View {
     
     var body: some View {
         ZStack {
-            if bookDetailViewModel.isInitialLoading {
-                BookDetailLoadingView()
-            } else {
+            Group {
                 ImageGradient(image: coverImage).ignoresSafeArea()
                 
                 ScrollView {
@@ -324,26 +323,32 @@ struct BookDetailView: View {
                                 .font(.title2.bold())
                                 .foregroundStyle(.white)
                             
-                            Text(bookDetailViewModel.book.description ?? String(localized: "no_description"))
-                                .font(.body)
-                                .foregroundStyle(.white.opacity(0.80))
-                                .lineSpacing(2)
-                                .lineLimit(isDescriptionExpanded ? nil : 5)
-                                .animation(.easeInOut(duration: 0.2), value: isDescriptionExpanded)
-                            
-                            Button {
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    isDescriptionExpanded.toggle()
+                            if let description = bookDetailViewModel.book.description, !description.isEmpty {
+                                Text(description)
+                                    .font(.body)
+                                    .foregroundStyle(.white.opacity(0.80))
+                                    .lineSpacing(2)
+                                    .lineLimit(isDescriptionExpanded ? nil : 5)
+                                    .animation(.easeInOut(duration: 0.2), value: isDescriptionExpanded)
+
+                                Button {
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        isDescriptionExpanded.toggle()
+                                    }
+                                } label: {
+                                    Text(isDescriptionExpanded ? String(localized: "show_less") : String(localized: "show_more"))
+                                        .font(.subheadline)
+                                        .fontWeight(.semibold)
+                                        .foregroundStyle(.white)
                                 }
-                            } label: {
-                                Text(isDescriptionExpanded ? String(localized: "show_less") : String(localized: "show_more"))
-                                    .font(.subheadline)
-                                    .fontWeight(.semibold)
-                                    .foregroundStyle(.white)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.top, 12)
+                                .padding(.horizontal, 20)
+                            } else if bookDetailViewModel.isInitialLoading {
+                                ProgressView().tint(.white)
+                            } else {
+                                Text("no_description").foregroundStyle(.white.opacity(0.8))
                             }
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.top, 12)
-                            .padding(.horizontal, 20)
                         }
                         
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -355,6 +360,14 @@ struct BookDetailView: View {
             }
         }
         .toolbar(.hidden, for: .tabBar)
+        .alert(String(localized: "common_error"), isPresented: Binding(
+            get: { saveErrorMessage != nil },
+            set: { if !$0 { saveErrorMessage = nil } }
+        )) {
+            Button(String(localized: "common_ok"), role: .cancel) {}
+        } message: {
+            Text(saveErrorMessage ?? "")
+        }
         
         .task {
             do {
@@ -382,7 +395,9 @@ struct BookDetailView: View {
         
     
     func saveBookToList(status: BookStatus) async {
+        guard !isLoading else { return }
         isLoading = true
+        saveErrorMessage = nil
         defer { isLoading = false }
 
         do {
@@ -392,14 +407,14 @@ struct BookDetailView: View {
             // A refresh failure must not report a successfully saved book as a failed save.
             if let userId = authViewModel.currentUser?.id {
                 do {
-                    try await libraryViewModel.refreshUserBooks(userId: userId)
+                    try await libraryViewModel.refreshUserBooks(userId: userId, afterSave: true)
                 } catch {
-                    print("Error refrescando biblioteca: \(error)")
+                    saveErrorMessage = String(localized: "book_saved_refresh_error")
                 }
             }
         } catch {
             AppHaptics.error()
-            print("Error guardando libro: \(error)")
+            saveErrorMessage = String(localized: "book_save_error")
         }
     }
     
@@ -432,7 +447,7 @@ struct BookDetailView: View {
         }
         do {
             if coverImage == nil {
-                let thumbnail = try await ImagePipeline.shared.image(for: BookCoverSource.request(coverURL))
+                let thumbnail = try? await ImagePipeline.shared.image(for: BookCoverSource.request(coverURL))
                 guard !Task.isCancelled, coverRequestID == requestID else { return }
                 coverImage = thumbnail
             }

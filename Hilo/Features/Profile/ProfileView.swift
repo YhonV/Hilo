@@ -15,6 +15,12 @@ struct ProfileView: View {
     @Environment(QuoteViewModel.self) private var quoteViewModel
     @Environment(LibraryViewModel.self) private var libraryViewModel
     
+    private var privacyURL: URL? {
+        guard let value = Bundle.main.object(forInfoDictionaryKey: "HiloPrivacyPolicyURL") as? String,
+              let url = URL(string: value), url.scheme == "https", url.host != nil else { return nil }
+        return url
+    }
+
     var body: some View {
         NavigationStack {
             ZStack {
@@ -29,14 +35,27 @@ struct ProfileView: View {
 
                             ZStack(alignment: .bottom) {
                                 
-                                ImageGradient(
-                                    image: profileViewModel.coverImage,
-                                    count: 3,
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing,
-                                    overlayOpacity: 0.18,
-                                    saturation: 0.8
-                                )
+                                Group {
+                                    if let image = profileViewModel.coverImage {
+                                        ImageGradient(
+                                            image: image,
+                                            count: 3,
+                                            startPoint: .topLeading,
+                                            endPoint: .bottomTrailing,
+                                            overlayOpacity: 0.18,
+                                            saturation: 0.8
+                                        )
+                                    } else {
+                                        AppColors.background
+                                            .overlay {
+                                                LinearGradient(
+                                                    colors: [Color.primary.opacity(0.07), Color.primary.opacity(0.02)],
+                                                    startPoint: .top,
+                                                    endPoint: .bottom
+                                                )
+                                            }
+                                    }
+                                }
                                 .frame(height: 180)
                                 .frame(maxWidth: .infinity)
                                 .overlay(alignment: .topTrailing) {
@@ -57,6 +76,12 @@ struct ProfileView: View {
                                             Label("account_delete_title", systemImage: "person.crop.circle.badge.minus")
                                         }
 
+                                        if let privacyURL {
+                                            Link(destination: privacyURL) {
+                                                Label("privacy_policy", systemImage: "hand.raised")
+                                            }
+                                        }
+
                                         Divider()
                                         
                                         Button(String(localized: "profile_sign_out"), role: .destructive) {
@@ -67,8 +92,8 @@ struct ProfileView: View {
                                     } label: {
                                         Image(systemName: "gear")
                                             .font(.title2)
-                                            .foregroundStyle(.white)
-                                            .fontWeight(.semibold)
+                                            .foregroundStyle(profileViewModel.coverImage == nil ? Color.primary : Color.white)
+                                            .fontWeight(.regular)
                                             .padding(20)
                                             .padding(.top, 40)
                                     }
@@ -79,12 +104,11 @@ struct ProfileView: View {
                                         Image(uiImage: image)
                                             .resizable()
                                             .scaledToFill()
-                                    } else if profileViewModel.avatar.isLoading {
-                                        ProgressView()
                                     } else {
-                                        Image(systemName: "person.crop.circle.fill")
-                                            .resizable()
-                                            .foregroundStyle(AppColors.secondaryText)
+                                        ProfileAvatarPlaceholder(
+                                            displayName: authViewModel.currentUser?.displayName ?? "",
+                                            username: authViewModel.currentUser?.username ?? ""
+                                        )
                                     }
                                 }
                                 .frame(width: 110, height: 110)
@@ -145,12 +169,12 @@ struct ProfileView: View {
                         /// **Estadisticas básica**
                         
                         LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible()), GridItem(.flexible())], spacing: 12) {
-                            BasicStatisticCard(value: profileViewModel.readCount, icon: "checkmark", title: String(localized: "books_read"))
-                            BasicStatisticCard(value: profileViewModel.readingCount, icon: "book", title: String(localized: "reading"))
-                            BasicStatisticCard(value: profileViewModel.toReadCount, icon: "bookmark", title: String(localized: "to_read"))
-                            BasicStatisticCard(value: profileViewModel.pagesRead, icon: "book.pages", title: String(localized: "pages_read"))
-                            BasicStatisticCard(value: profileViewModel.pagesRemaining, icon: "book.closed", title: String(localized: "pages_remaining"))
-                            BasicStatisticCard(value: profileViewModel.finishedThisYear, icon: "calendar.badge.checkmark", title: String(localized: "finished_this_year"))
+                            BasicStatisticCard(value: profileViewModel.readCount, title: String(localized: "books_read"))
+                            BasicStatisticCard(value: profileViewModel.readingCount, title: String(localized: "reading"))
+                            BasicStatisticCard(value: profileViewModel.toReadCount, title: String(localized: "to_read"))
+                            BasicStatisticCard(value: profileViewModel.pagesRead, title: String(localized: "pages_read"))
+                            BasicStatisticCard(value: profileViewModel.pagesRemaining, title: String(localized: "pages_remaining"))
+                            BasicStatisticCard(value: profileViewModel.finishedThisYear, title: String(localized: "finished_this_year"))
                         }
                         
                         Spacer()
@@ -163,19 +187,39 @@ struct ProfileView: View {
                                 .font(.headline)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .padding(.bottom, 12)
-                            ScrollView(.horizontal, showsIndicators: false) {
-                                HStack(spacing: 12) {
-                                    ForEach(profileViewModel.currentlyReadingBooks, id: \.userBookId) { readingBook in
+                            if let id = authViewModel.currentUser?.id, !libraryViewModel.hasLoadedBooks(for: id) && !libraryViewModel.loadFailed {
+                                ProgressView()
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 16)
+                            } else if libraryViewModel.loadFailed && profileViewModel.currentlyReadingBooks.isEmpty {
+                                Text("books_load_error_title").foregroundStyle(.secondary)
+                            } else if profileViewModel.currentlyReadingBooks.isEmpty {
+                                VStack(alignment: .leading, spacing: 6) {
+                                    Text("profile_no_current_reading")
+                                        .font(.subheadline.weight(.medium))
+                                        .foregroundStyle(.primary)
+                                    Text("profile_no_current_reading_hint")
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .padding(.vertical, 8)
+                            } else {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 12) {
+                                        ForEach(profileViewModel.currentlyReadingBooks, id: \.userBookId) { readingBook in
 
-                                        if let book = libraryViewModel.userBooks.first(where: {
-                                            $0.userBookId == readingBook.userBookId
-                                        }) {
-                                            NavigationLink {
-                                                LibraryBookDetailView(bookDetail: book)
-                                            } label: {
-                                                ReadingCard(readingBook: readingBook)
+                                            if let book = libraryViewModel.userBooks.first(where: {
+                                                $0.userBookId == readingBook.userBookId
+                                            }) {
+                                                NavigationLink {
+                                                    LibraryBookDetailView(bookDetail: book)
+                                                } label: {
+                                                    ReadingCard(readingBook: readingBook)
+                                                }
+                                                .buttonStyle(.plain)
                                             }
-                                            .buttonStyle(.plain)
                                         }
                                     }
                                 }
@@ -240,26 +284,14 @@ struct ProfileView: View {
                 }
                 .ignoresSafeArea(edges: .top)
             }
+            .libraryData()
         }
         .task(id: "\(authViewModel.currentUser?.id.uuidString ?? "")-\(authViewModel.avatarRevision)") {
             guard let userID = authViewModel.currentUser?.id else { return }
             await profileViewModel.avatar.load(userID: userID, revision: authViewModel.avatarRevision)
         }
-        .task(id: authViewModel.currentUser?.id) {
-            if let userId = authViewModel.currentUser?.id {
-
-                async let profileTask: Void = profileViewModel.loadProfileData(userId: userId)
-                async let libraryTask: Void = libraryViewModel.getUserBooks(userId: userId)
-                async let quotesTask: Void = quoteViewModel.getAllQuotes(userId: userId)
-                do {
-                    _ = try await (profileTask, libraryTask, quotesTask)
-                } catch {
-                    print("Error cargando perfil: \(error)")
-                }
-                // Library progress is authoritative for the profile stats even if
-                // the independent quotes request fails.
-                profileViewModel.syncFromLibrary(libraryViewModel.userBooks)
-            }
+        .onChange(of: libraryViewModel.revision, initial: true) {
+            profileViewModel.syncFromLibrary(libraryViewModel.userBooks)
         }
     }
 }

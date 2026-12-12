@@ -6,7 +6,7 @@ final class AccountDeletionService {
         let confirmation = "DELETE"
     }
 
-    private struct Response: Decodable {
+    nonisolated private struct Response: Decodable {
         let deleted: Bool
     }
 

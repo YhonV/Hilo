@@ -7,19 +7,10 @@
         <key>CFBundleURLName</key><string>Hilo Auth</string>
         <key>CFBundleURLSchemes</key><array><string>hilo</string></array>
     </dict></array>
-	<key>CFBundleDocumentTypes</key>
-	<array>
-		<dict>
-			<key>CFBundleTypeName</key>
-			<string></string>
-			<key>LSHandlerRank</key>
-			<string>Default</string>
-			<key>LSItemContentTypes</key>
-			<array/>
-			<key>UIUserInterfaceStyle</key>
-			<string>Light</string>
-		</dict>
-	</array>
+    <key>HiloPrivacyPolicyURL</key>
+    <string>$(HILO_PRIVACY_POLICY_URL)</string>
+    <key>OpenLibraryContact</key>
+    <string>$(OPEN_LIBRARY_CONTACT)</string>
 	<key>GoogleBooksAPIKey</key>
 	<string>$(GOOGLE_BOOKS_API_KEY)</string>
 	<key>GoogleBooksBaseURL</key>

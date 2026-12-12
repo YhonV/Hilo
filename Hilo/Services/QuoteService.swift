@@ -18,33 +18,39 @@ class QuoteService {
     
     // MARK: -  Obtener todos las citas asociadas a un libro
     func getQuotes(userBookId: UUID) async throws -> [Quote] {
-        let response: [Quote] = try await supabase
-            .from("quotes")
-            .select()
-            .eq("user_book_id", value: userBookId)
-            .order("created_at", ascending: false)
-            .execute()
-            .value
-        return response
+        try await collectionPages(identifiedBy: \.id) { range in
+            try await supabase
+                .from("quotes")
+                .select()
+                .eq("user_book_id", value: userBookId)
+                .order("created_at", ascending: false)
+                .order("id", ascending: true)
+                .range(from: range.lowerBound, to: range.upperBound)
+                .execute()
+                .value
+        }
     }
     
     // MARK: -  Obtener todos las citas del usuario
     func getAllQuotes(userId: UUID) async throws -> [Quote] {
-        let response: [Quote] = try await supabase
-            .from("quotes")
-            .select("""
-                *,
-                user_book!inner(
-                    user_id,
-                    books(title),
-                    book_editions(cover_url, number_of_pages)
-                )
-                """)
-            .eq("user_book.user_id", value: userId)
-            .order("created_at", ascending: false)
-            .execute()
-            .value
-        return response
+        try await collectionPages(identifiedBy: \.id) { range in
+            try await supabase
+                .from("quotes")
+                .select("""
+                    *,
+                    user_book!inner(
+                        user_id,
+                        books(title),
+                        book_editions(cover_url, number_of_pages)
+                    )
+                    """)
+                .eq("user_book.user_id", value: userId)
+                .order("created_at", ascending: false)
+                .order("id", ascending: true)
+                .range(from: range.lowerBound, to: range.upperBound)
+                .execute()
+                .value
+        }
     }
     
     // MARK: - Eliminar cita del usuario

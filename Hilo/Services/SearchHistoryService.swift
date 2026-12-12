@@ -7,17 +7,25 @@
 
 import Foundation
 
+@MainActor
 final class SearchHistoryService {
 
     static let shared = SearchHistoryService()
 
-    private let storageKey = "recent_book_searches"
+    private(set) var activeUserID: UUID?
+    private var storageKey: String? { activeUserID.map { "recent_book_searches." + $0.uuidString } }
+
+    func setUser(_ id: UUID?) {
+        // The legacy shared list has no trustworthy owner.
+        activeUserID = id
+    }
     private let maxSearches = 3
 
     private init() {}
 
     func getRecentSearches() -> [String] {
-        UserDefaults.standard.stringArray(forKey: storageKey) ?? []
+        guard let storageKey else { return [] }
+        return UserDefaults.standard.stringArray(forKey: storageKey) ?? []
     }
 
     func saveSearch(_ query: String) {
@@ -25,7 +33,7 @@ final class SearchHistoryService {
             in: .whitespacesAndNewlines
         )
 
-        guard !cleanQuery.isEmpty else { return }
+        guard let storageKey, !cleanQuery.isEmpty else { return }
 
         var searches = getRecentSearches()
 
@@ -45,7 +53,9 @@ final class SearchHistoryService {
     }
 
     func clearHistory() {
+        guard let storageKey else { return }
         UserDefaults.standard.removeObject(forKey: storageKey)
+        UserDefaults.standard.removeObject(forKey: "recent_book_searches")
     }
 }
 

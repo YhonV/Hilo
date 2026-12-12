@@ -11,6 +11,13 @@ import Nuke
 struct LibraryBookDetailView: View {
     let bookDetail: UserLibraryBook
     @State private var coverImage: UIImage?
+    @State private var isLoadingCover = false
+    @State private var isLoadingQuotes = false
+    @State private var quotesError: String?
+
+    private var bookQuotes: [Quote] {
+        quoteViewModel.quotes.filter { $0.userBookId == currentBook.userBookId }
+    }
     @State private var showReadingStatusOptions: Bool = false
     @State private var showQuoteSheet: Bool = false
     
@@ -125,13 +132,22 @@ struct LibraryBookDetailView: View {
                         .font(.title2.bold())
                         .foregroundStyle(.white)
 
-                    if quoteViewModel.quotes.isEmpty {
+                    if isLoadingQuotes && bookQuotes.isEmpty {
+                        ProgressView().tint(.white)
+                    } else if let quotesError {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(quotesError).foregroundStyle(.white)
+                            Button(String(localized: "common_retry")) {
+                                Task { await getQuotes() }
+                            }
+                        }
+                    } else if bookQuotes.isEmpty {
                         EmptyQuoteCard(style: .overlay)
                             .frame(maxWidth: .infinity)
                     } else {
                         ScrollView(.horizontal, showsIndicators: false) {
                             LazyHStack(alignment: .top, spacing: 12) {
-                                ForEach(quoteViewModel.quotes, id: \.id) { quote in
+                                ForEach(bookQuotes, id: \.id) { quote in
                                     QuoteCardView(
                                         quote: quote,
                                         totalPages: currentBook.edition.numberOfPages,
@@ -198,8 +214,10 @@ struct LibraryBookDetailView: View {
                 .padding(.horizontal, 20)
                 .padding(.top, 20)
             }
-            .task {
+            .task(id: currentBook.edition.coverUrl) {
                 await getCoverImage()
+            }
+            .task(id: currentBook.userBookId) {
                 await getQuotes()
             }
             .toolbar {
@@ -245,30 +263,34 @@ struct LibraryBookDetailView: View {
     }
     
     private func getQuotes() async {
+        guard !isLoadingQuotes else { return }
+        isLoadingQuotes = true
+        quotesError = nil
+        defer { isLoadingQuotes = false }
         do {
             try await quoteViewModel.getQuotes(userBookId: currentBook.userBookId)
         } catch {
-            print("Error trayendo las citas: \(error)")
+            guard !Task.isCancelled else { return }
+            quotesError = String(localized: "quotes_load_error")
         }
     }
     
     private func getCoverImage() async {
-        guard let coverUrl = currentBook.edition.coverUrl else {
-            return
-        }
-        
-        do {
-            let thumbnail = try await ImagePipeline.shared.image(for: BookCoverSource.request(coverUrl))
-            guard !Task.isCancelled, currentBook.edition.coverUrl == coverUrl else { return }
+        let source = currentBook.edition.coverUrl
+        coverImage = BookCoverSource.cachedImage(source)
+        isLoadingCover = false
+        guard let source, !source.isEmpty else { return }
+        isLoadingCover = true
+        defer { if !Task.isCancelled { isLoadingCover = false } }
+        if coverImage == nil {
+            let thumbnail = try? await ImagePipeline.shared.image(for: BookCoverSource.request(source))
+            guard !Task.isCancelled else { return }
             coverImage = thumbnail
-            let image = try await ImagePipeline.shared.image(for: BookCoverSource.request(coverUrl, detail: true))
-            guard !Task.isCancelled, currentBook.edition.coverUrl == coverUrl else { return }
-            coverImage = image
-        } catch {
-            print("Error descargando portada: \(error)")
         }
+        if let detail = try? await ImagePipeline.shared.image(for: BookCoverSource.request(source, detail: true)),
+           !Task.isCancelled { coverImage = detail }
     }
-    
+
     private func formatDate(_ dateString: String) -> String {
         let inputFormatter = DateFormatter()
         inputFormatter.locale = Locale(identifier: "en_US_POSIX")
@@ -310,13 +332,19 @@ struct LibraryBookDetailView: View {
                         .clipShape(RoundedRectangle(cornerRadius: 20))
                         .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 4)
                         .padding(.bottom, 10)
-                } else {
+                } else if isLoadingCover {
                     ProgressView()
                         .scaledToFit()
                         .frame(width: 120, height: 160)
                         .clipShape(RoundedRectangle(cornerRadius: 20))
                         .shadow(color: .black.opacity(0.15), radius: 8, x: 0, y: 4)
                         .padding(.bottom, 10)
+                } else {
+                    Image("no-cover")
+                        .resizable()
+                        .scaledToFit()
+                        .frame(width: 120, height: 160)
+                        .clipShape(RoundedRectangle(cornerRadius: 20))
                 }
             }
             

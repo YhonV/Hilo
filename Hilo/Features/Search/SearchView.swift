@@ -8,8 +8,6 @@ import SwiftUI
 
 struct SearchView: View {
     @State private var searchViewModel = SearchViewModel()
-    @State private var booksIsLoading: Bool = false
-    @State private var showLoadError: Bool = false
     @State private var showScrollToTop = false
     @State private var selectedGenre: BookGenre?
     
@@ -82,7 +80,7 @@ struct SearchView: View {
                             .padding(.top, 24)
                             .padding(.bottom, 32)
 
-                        } else if booksIsLoading {
+                        } else if searchViewModel.isSearching {
                             SearchResultsSkeletonView()
                             AdditionalSearchResultsSkeletonView()
                                     .padding(.horizontal)
@@ -91,6 +89,15 @@ struct SearchView: View {
                                 title: String(localized: "search_same_author")
                             )
 
+                        } else if let error = searchViewModel.searchError {
+                            VStack(spacing: 12) {
+                                Text(error)
+                                    .foregroundStyle(.secondary)
+                                Button(String(localized: "common_retry")) {
+                                    Task { await searchViewModel.searchBooks() }
+                                }
+                            }
+                            .padding()
                         } else if !searchViewModel.books.isEmpty {
 
                             HStack(spacing: 8) {
@@ -122,7 +129,7 @@ struct SearchView: View {
                             .padding(.horizontal)
                             
                             if !otherResults.isEmpty {
-                                AdditionalSearchResultsView(books: otherResults)
+                                AdditionalSearchResultsView(books: otherResults, model: searchViewModel)
                                     .padding(.horizontal)
                                     .padding(.top, 24)
                             }
@@ -179,20 +186,16 @@ struct SearchView: View {
 
                     let query = searchViewModel.searchText.trimmingCharacters(in: .whitespacesAndNewlines)
 
-                    if query.isEmpty {
+                    if query.count < 2 {
                         searchViewModel.restoreInitialBooks()
                         return
                     }
 
-                    guard query.count >= 2 else { return }
 
                     do {
                         try await Task.sleep(for: .milliseconds(400))
 
                         try Task.checkCancellation()
-
-                        booksIsLoading = true
-                        defer { booksIsLoading = false }
 
                         await searchViewModel.searchBooks()
                     } catch is CancellationError {
@@ -201,23 +204,7 @@ struct SearchView: View {
                         print("Error debounce búsqueda:", error)
                     }
                 }
-                .alert(String(localized: "books_load_error_title"), isPresented: $showLoadError) {
-                    Button(String(localized: "common_retry")) {
-                        Task {
-                            booksIsLoading = true
-                            defer { booksIsLoading = false }
-                            
-                            do {
-                                try await searchViewModel.loadInitialBooks()
-                            } catch {
-                                showLoadError = true
-                            }
-                        }
-                    }
-                    Button(String(localized: "common_cancel"), role: .cancel) { }
-                } message: {
-                    Text(String(localized: "books_load_error_message"))
-                }
+
             }
         }
         .task {

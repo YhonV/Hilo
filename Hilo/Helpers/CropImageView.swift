@@ -339,9 +339,9 @@ extension UIImage {
             return self
         }
 
-        let renderer = UIGraphicsImageRenderer(
-            size: size
-        )
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = scale
+        let renderer = UIGraphicsImageRenderer(size: size, format: format)
 
         return renderer.image { _ in
             draw(

@@ -27,6 +27,8 @@ struct QuoteCardView: View {
     
     @State private var confirmationDelete: Bool = false
     @State private var showEditQuote = false
+    @State private var isDeleting = false
+    @State private var showDeleteError = false
     
     @Environment(QuoteViewModel.self) private var quoteViewModel
     
@@ -65,6 +67,7 @@ struct QuoteCardView: View {
                         .font(.title2)
                         .foregroundStyle(AppColors.accent)
                 }
+                .disabled(isDeleting)
             }
             
             HStack(alignment: .center, spacing: 12) {
@@ -122,17 +125,25 @@ struct QuoteCardView: View {
             Button(String(localized: "common_cancel"), role: .cancel) {}
             Button(String(localized: "common_delete"), role: .destructive) {
                 Task {
+                    guard !isDeleting else { return }
+                    isDeleting = true
+                    defer { isDeleting = false }
                     do {
                         try await quoteViewModel.deleteQuote(quoteId: quote.id)
                         AppHaptics.success()
                     } catch {
                         AppHaptics.error()
-                        print("error \(error)")
+                        showDeleteError = true
                     }
                 }
             }
         } message: {
             Text(String(localized: "delete_irreversible"))
+        }
+        .alert(String(localized: "common_error"), isPresented: $showDeleteError) {
+            Button(String(localized: "common_ok"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "quote_delete_error"))
         }
         .sheet(isPresented: $showEditQuote) {
             EditQuoteSheetView(

@@ -144,10 +144,12 @@ class BookDetailViewModel {
     // MARK: - Obtener detalles del libro
     func loadBookDetails() async throws {
 
-        let needsDescription = book.description?.isEmpty != false
+        let needsDescription = book.description?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false
+        let needsWork = needsDescription || book.genre.isEmpty
 
         // Each provider can succeed independently; edition changes must not change the query.
         async let workTask: OpenLibraryWorkDTO? = {
+            guard needsWork else { return nil }
             do {
                 return try await openLibraryService.getWorkDetails(workId: originalBook.externalId)
             } catch {

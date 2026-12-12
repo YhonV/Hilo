@@ -365,3 +365,24 @@
 "account_delete_farewell" = "Te vamos a extrañar mucho :(";
 
 "profile_load_error" = "No pudimos cargar tu perfil.";
+
+/* Operation errors */
+"book_save_error" = "No se pudo guardar el libro. Revisa tu conexión e inténtalo de nuevo.";
+"book_saved_refresh_error" = "El libro se guardó, pero no se pudo actualizar la biblioteca. Recarga la biblioteca para ver los cambios.";
+"reading_save_error" = "No se pudo actualizar la lectura. Revisa tu conexión e inténtalo de nuevo.";
+"quote_delete_error" = "No se pudo eliminar la cita. Revisa tu conexión e inténtalo de nuevo.";
+
+"quotes_load_error" = "No se pudieron cargar las citas. Revisa tu conexión e inténtalo de nuevo.";
+
+"search_load_error" = "No se pudo realizar la búsqueda. Revisa tu conexión e inténtalo de nuevo.";
+
+"profile_no_current_reading" = "Aún no tienes una lectura en curso.";
+
+"profile_no_current_reading_hint" = "Cuando empieces a leer un libro de tu biblioteca, aparecerá aquí.";
+
+"library_refresh_error" = "No se pudo actualizar la biblioteca o las citas.";
+"quote_scanning" = "Reconociendo texto…";
+"quote_scan_error" = "No se pudo leer el texto. Prueba con más luz o ajusta el recorte.";
+"quote_camera_unavailable" = "La cámara no está disponible. Puedes escribir la cita a mano.";
+"quote_camera_permission" = "Permite el acceso a la cámara en Ajustes para escanear citas.";
+"privacy_policy" = "Política de privacidad";

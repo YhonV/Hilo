@@ -16,28 +16,53 @@ final class LibraryViewModel {
     var userBooks: [UserLibraryBook] = []
     private(set) var lastReadingAction: Date?
     private var loadedUserID: UUID?
+    private(set) var loadFailed = false
+    private var loadedAt: Date?
+    private let load = SharedLoad()
+    private(set) var revision = 0
+    private(set) var readingRevision = 0
+
+    private func didWrite() {
+        load.invalidate()
+        revision += 1
+        readingRevision += 1
+    }
     
     func hasLoadedBooks(for userID: UUID) -> Bool { loadedUserID == userID }
 
     // MARK: - Obtener los libros del usuario
     func getUserBooks(userId: UUID) async throws {
-        guard loadedUserID != userId else { return }
-        userBooks = try await libraryService.getUsersBook(userId: userId)
-        loadedUserID = userId
+        if loadedUserID == userId, let loadedAt, Date().timeIntervalSince(loadedAt) < 300 { return }
+        try await refreshUserBooks(userId: userId)
     }
 
-    /// Forces a refresh after a write made outside the library flow (for
-    /// example, saving a book from Search). The regular getter remains cached
-    /// for tab switching, while writes can explicitly update the shared list.
-    func refreshUserBooks(userId: UUID) async throws {
-        userBooks = try await libraryService.getUsersBook(userId: userId)
-        loadedUserID = userId
+    func refreshUserBooks(userId: UUID, afterSave: Bool = false) async throws {
+        if afterSave {
+            load.invalidate()
+            loadedAt = nil
+            readingRevision += 1
+        }
+        try await load.run(for: userId) { [self] in
+            loadFailed = false
+            do {
+                return try await libraryService.getUsersBook(userId: userId)
+            } catch {
+                if !Task.isCancelled { loadFailed = true }
+                throw error
+            }
+        } publish: { [self] books in
+            userBooks = books
+            loadedUserID = userId
+            loadedAt = Date()
+            revision += 1
+        }
     }
-    
+
     // MARK: - Actualizar progreso de lectura
     func updateBookProgres(userBookId: UUID,currentPage: Int) async throws {
         let previousPage = userBooks.first { $0.userBookId == userBookId }?.currentPage ?? 0
         try await libraryService.updateBookProgress(userBookId: userBookId, currentPage: currentPage)
+        didWrite()
         if currentPage > previousPage { lastReadingAction = Date() }
         if let index = userBooks.firstIndex(
             where: { $0.userBookId == userBookId }
@@ -51,6 +76,7 @@ final class LibraryViewModel {
     func restartReading(userBookId: UUID) async throws {
 
         let updatedBook = try await libraryService.restartReading(userBookId: userBookId)
+        didWrite()
         lastReadingAction = Date()
 
         if let index = userBooks.firstIndex(
@@ -74,6 +100,7 @@ final class LibraryViewModel {
         let updatedBook = try await libraryService.finishReading(
             userBookId: userBookId
         )
+        didWrite()
         lastReadingAction = Date()
 
         if let index = userBooks.firstIndex(
@@ -112,27 +139,11 @@ final class LibraryViewModel {
         }
     }
     
-    func getUserBook(userBookId: UUID) async throws -> UserLibraryBook {
-
-        let book = try await libraryService.getUserBook(
-            userBookId: userBookId
-        )
-
-        if let index = userBooks.firstIndex(where: {
-            $0.userBookId == book.userBookId
-        }) {
-            userBooks[index] = book
-        } else {
-            userBooks.append(book)
-        }
-
-        return book
-    }
-    
     // MARK: - Quitar libro de la biblioteca
     func removeBook(userBookId: UUID) async throws {
         try await libraryService.removeBookFromLibrary(userBookId: userBookId)
 
+        didWrite()
         userBooks.removeAll {
             $0.userBookId == userBookId
         }

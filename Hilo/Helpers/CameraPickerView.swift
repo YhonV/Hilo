@@ -54,6 +54,7 @@ struct CameraPickerView: UIViewControllerRepresentable {
         ) {
 
             guard let image = info[.originalImage] as? UIImage else {
+                parent.onCancel()
                 return
             }
 

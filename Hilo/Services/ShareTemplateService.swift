@@ -13,7 +13,22 @@ final class ShareTemplateService {
         cachedTemplates.first(where: { $0.isDefault }) ?? cachedTemplates.first
     }
 
+    private var loadedAt: Date?
+    private let load = SharedLoad()
+    private let catalogID = UUID()
+
     func getTemplates() async throws -> [ShareTemplateDefinition] {
+        if let loadedAt, Date().timeIntervalSince(loadedAt) < 900 { return cachedTemplates }
+        try await load.run(for: catalogID) { [self] in
+            try await fetchTemplates()
+        } publish: { [self] templates in
+            cachedTemplates = templates
+            loadedAt = Date()
+        }
+        return cachedTemplates
+    }
+
+    private func fetchTemplates() async throws -> [ShareTemplateDefinition] {
         let records: [ShareTemplateRecord] = try await supabase
             .from("share_templates")
             .select("id, name, config, is_default")
@@ -31,7 +46,6 @@ final class ShareTemplateService {
             }
             return ShareTemplateDefinition(record: record, imageURL: imageURL)
         }
-        cachedTemplates = templates
         logger.debug("Loaded \(templates.count, privacy: .public) share templates")
         return templates
     }

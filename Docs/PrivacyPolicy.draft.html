@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Privacidad en Hilo · Borrador</title>
+  <style>
+    :root { color-scheme: light; background: #faf7f3; color: #24362d; font: 112.5%/1.6 system-ui, sans-serif }
+    body { max-width: 40rem; padding: 2rem 1.25rem 4rem; margin: auto }
+    h1, h2 { line-height: 1.15; text-wrap: balance }
+    h1 { font-size: clamp(2rem, 7vw, 3rem); letter-spacing: -.04em }
+    h2 { margin-top: 2rem; font-size: 1.3rem }
+    aside, mark { background: #fae9cc; color: #573415 }
+    aside { padding: 1rem; border-radius: .6rem; font-size: .9rem }
+    header, a { color: #842f3f }
+    li + li { margin-top: .7rem }
+  </style>
+</head>
+<body>
+  <aside><strong>Borrador interno · Pendiente de revisión</strong><br>
+    Completar lo marcado y comprobar en producción el acceso a las fotos, la eliminación
+    de cuentas, los proveedores y la conservación de datos antes de publicar.</aside>
+  <main>
+    <header>
+      <h1>Política de privacidad de Hilo</h1>
+      <p>Última actualización · <mark>Indicar fecha de vigencia</mark></p>
+    </header>
+    <p>Hilo te ayuda a organizar tus libros, registrar tus lecturas y guardar citas.
+      <mark>Nombre y datos del responsable</mark> gestiona la aplicación. Para cualquier
+      consulta de privacidad, escribe a <mark>correo de contacto</mark>.</p>
+
+    <h2>Qué datos usamos y para qué</h2>
+    <ul>
+      <li><strong>Cuenta.</strong> Usamos tu correo electrónico y un identificador de cuenta para
+        iniciar sesión, recuperar el acceso y vincular tus datos. Supabase Auth gestiona
+        la autenticación y la contraseña.</li>
+      <li><strong>Perfil.</strong> Guardamos tu nombre, tu nombre de usuario y la foto que
+        decidas subir. Hilo genera una dirección pública para la foto. Quien tenga esa
+        dirección podría verla. Puedes usar tu inicial sin subir una foto.</li>
+      <li><strong>Lecturas.</strong> Guardamos los libros y ediciones de tu biblioteca, estados,
+        fechas, avances, citas y páginas para mostrarlos en tus dispositivos, calcular
+        estadísticas, crear tu calendario y sugerirte lecturas.</li>
+      <li><strong>Búsquedas.</strong> Para mostrar resultados, ediciones, portadas y recomendaciones,
+        consultamos catálogos externos. Las consultas pueden incluir lo que escribes al buscar,
+        títulos, autores, géneros, ISBN e identificadores de obras o ediciones.</li>
+    </ul>
+
+    <h2>En tu dispositivo</h2>
+    <p>Hilo recuerda hasta tres búsquedas recientes por cuenta en este dispositivo.
+      Puedes quitarlas en Buscar → Borrar historial. La aplicación también guarda datos
+      de sesión, preferencias, metas de lectura y copias temporales de imágenes y resultados
+      para evitar descargas repetidas.</p>
+    <p>Si activas los recordatorios, Hilo usa tus preferencias y tu actividad de lectura
+      para programar avisos locales. Puedes cambiarlos en Perfil o retirar los permisos
+      en Ajustes de iOS.</p>
+    <p>Si escaneas una cita, Hilo usa la cámara y reconoce el texto en el dispositivo.
+      El escáner no envía la foto de la página al servidor. Cuando guardas la cita,
+      su texto se sincroniza con tu cuenta. También puedes escribirla a mano.</p>
+    <p>Si guardas una cita como imagen, se añade a Fotos con tu permiso. Si la compartes,
+      la aplicación o persona que elijas recibirá una copia. Puedes gestionar los permisos
+      de cámara y fotos en Ajustes de iOS.</p>
+
+    <h2>Servicios que intervienen</h2>
+    <p>Usamos Supabase para la cuenta, la base de datos y los archivos de perfil.
+      Open Library proporciona información bibliográfica y portadas. Google Books
+      puede completar la información de un libro. Al recibir solicitudes por internet,
+      estos servicios pueden conocer tu dirección IP y datos técnicos de la conexión.</p>
+    <p><mark>Confirmar otros proveedores, lugares de tratamiento, transferencias y garantías
+      de protección aplicables según los países de distribución.</mark></p>
+
+    <h2>Conservación y eliminación</h2>
+    <p>Usamos los datos de tu cuenta mientras mantienes tu biblioteca. Al quitar un libro,
+      deja de aparecer en ella, pero puede quedar un registro asociado a tu cuenta.</p>
+    <p>Para eliminar tu cuenta, abre Perfil → engranaje → Eliminar cuenta y confirma la
+      operación. Este proceso está diseñado para borrar la cuenta, el perfil, la foto
+      y los datos personales de lectura asociados, incluidas las citas. Los datos
+      bibliográficos del catálogo compartido se conservan. El borrado no retira
+      las copias que hayas guardado en Fotos o enviado a otras personas o servicios.</p>
+    <p><mark>Indicar plazos de eliminación y conservación de registros retirados,
+      datos técnicos y copias de seguridad, incluidas las excepciones que correspondan.</mark></p>
+
+    <h2>Tus opciones y contacto</h2>
+    <p>Puedes editar tu perfil y gestionar tus lecturas y citas en la aplicación.
+      Para solicitar acceso, corrección o eliminación de datos, retirar tu consentimiento
+      o consultar otras opciones, escribe al contacto indicado al inicio. Usa el correo
+      de tu cuenta y evita enviar contraseñas o códigos de acceso.</p>
+    <p><mark>Revisar los derechos, bases de tratamiento y vías de reclamación que
+      correspondan en los territorios de lanzamiento.</mark></p>
+  </main>
+</body>
+</html>

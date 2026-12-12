@@ -10,11 +10,16 @@ import SwiftUI
 @Observable
 class SearchViewModel {
     var books: [Book] = []
+    var isSearching = false
+    var searchError: String?
+    private var searchRequestID = UUID()
     var searchText: String = ""
-    var hasLoadedInitialBooks: Bool = false
-    private var initialBooks: [Book] = []
     private var lastSearchQuery: String?
-    private var searchCache: [String: [Book]] = [:]
+    private var searchCache: [String: (books: [Book], date: Date)] = [:]
+    private var nextOffset = 0
+    private(set) var hasMore = false
+    private(set) var loadingMore = false
+    private(set) var moreFailed = false
     private var recommendationsTask: Task<Void, Never>?
     var recommendedBooks: [Book] = []
     var recommendationsIsLoading = false
@@ -23,33 +28,34 @@ class SearchViewModel {
     var discoveryBooks: [Book] = []
     var discoveryIsLoading = false
     
-    // MARK: - Función cargar libros iniciales (Luego será mejorada, enviando generos favoritos del usuario)
-    func loadInitialBooks() async throws {
-        guard !hasLoadedInitialBooks else { return }
-
-        let query = "Harry Potter"
-
-        let fetchedBooks = try await OpenLibraryService.shared.searchBooks(query: query)
-        
-        books = fetchedBooks
-        initialBooks = fetchedBooks
-
-        hasLoadedInitialBooks = true
-    }
-    
     // MARK: - Función de buscar libros
     func searchBooks() async {
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return }
-        guard query != lastSearchQuery else { return }
+        guard query.count >= 2 else { return }
+        let key = normalized(query)
+        let owner = SearchHistoryService.shared.activeUserID
+        if query == lastSearchQuery, let cached = searchCache[key],
+           Date().timeIntervalSince(cached.date) < 900 { return }
+        lastSearchQuery = nil
+        loadingMore = false
+        moreFailed = false
+        hasMore = false
+        let requestID = UUID()
+        searchRequestID = requestID
+        isSearching = true
+        searchError = nil
+        recommendationsIsLoading = false
+        defer {
+            if searchRequestID == requestID { isSearching = false }
+        }
         recommendationsTask?.cancel()
         hasSearched = false
         books = []
         recommendedBooks = []
         do {
             let fetchedBooks: [Book]
-            if let cached = searchCache[query] {
-                fetchedBooks = cached
+            if let cached = searchCache[key], Date().timeIntervalSince(cached.date) < 900 {
+                fetchedBooks = cached.books
             } else {
                 fetchedBooks = try await OpenLibraryService.shared.searchBooks(query: query)
             }
@@ -64,11 +70,20 @@ class SearchViewModel {
             }
 
             try Task.checkCancellation()
-            guard searchText.trimmingCharacters(in: .whitespacesAndNewlines) == query else { return }
+            guard owner == SearchHistoryService.shared.activeUserID, searchRequestID == requestID,
+                  searchText.trimmingCharacters(in: .whitespacesAndNewlines) == query else { return }
 
-            books = sortedBooks
-            if searchCache.count >= 20 { searchCache.removeAll() }
-            searchCache[query] = sortedBooks
+            var seen = Set<String>()
+            books = sortedBooks.filter { seen.insert($0.externalId).inserted }
+            nextOffset = fetchedBooks.count
+            hasMore = fetchedBooks.count == 20
+            if searchCache[key] == nil, searchCache.count >= 20,
+               let oldest = searchCache.min(by: { $0.value.date < $1.value.date })?.key {
+                searchCache[oldest] = nil
+            }
+            if searchCache[key].map({ Date().timeIntervalSince($0.date) >= 900 }) ?? true {
+                searchCache[key] = (sortedBooks, Date())
+            }
             lastSearchQuery = query
             hasSearched = true
             SearchHistoryService.shared.saveSearch(query)
@@ -82,22 +97,57 @@ class SearchViewModel {
             return
 
         } catch {
-            print("Error cargando libros: \(error)")
+            guard !Task.isCancelled, owner == SearchHistoryService.shared.activeUserID, searchRequestID == requestID,
+                  searchText.trimmingCharacters(in: .whitespacesAndNewlines) == query else { return }
+            searchError = String(localized: "search_load_error")
         }
     }
     
     func restoreInitialBooks() {
+        searchRequestID = UUID()
+        isSearching = false
+        searchError = nil
+        recommendationsIsLoading = false
         recommendationsTask?.cancel()
-        books = initialBooks
+        books = []
+        loadingMore = false
+        moreFailed = false
+        hasMore = false
         recommendedBooks = []
         hasSearched = false
         lastSearchQuery = nil
     }
     
+    private func normalized(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            .split(whereSeparator: \.isWhitespace).joined(separator: " ")
+    }
+
+    func loadMore() async {
+        guard let query = lastSearchQuery, hasMore, !loadingMore,
+              query == searchText.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+        let id = searchRequestID
+        loadingMore = true
+        moreFailed = false
+        defer { if id == searchRequestID { loadingMore = false } }
+        do {
+            let page = try await OpenLibraryService.shared.searchBooks(query: query, offset: nextOffset)
+            guard !Task.isCancelled, id == searchRequestID,
+                  query == searchText.trimmingCharacters(in: .whitespacesAndNewlines) else { return }
+            var seen = Set(books.map(\.externalId))
+            books.append(contentsOf: page.filter { seen.insert($0.externalId).inserted })
+            recommendedBooks.removeAll { seen.contains($0.externalId) }
+            nextOffset += page.count
+            hasMore = page.count == 20
+        } catch {
+            if id == searchRequestID && !Task.isCancelled { moreFailed = true }
+        }
+    }
+
     private func titleMatchScore(title: String, query: String) -> Int {
 
-        let normalizedTitle = title.lowercased()
-        let normalizedQuery = query.lowercased()
+        let normalizedTitle = normalized(title)
+        let normalizedQuery = normalized(query)
 
         if normalizedTitle == normalizedQuery {
             return 100
@@ -115,7 +165,9 @@ class SearchViewModel {
     }
     
     // MARK: - Recomendación de libros
-    func getRecommendedBooks() async {
+    private func getRecommendedBooks() async {
+        guard !Task.isCancelled else { return }
+        let id = searchRequestID
         let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let mainBook = books.first,
               let author = mainBook.authors.first,
@@ -126,14 +178,14 @@ class SearchViewModel {
         
         recommendationsIsLoading = true
         defer {
-            if searchText.trimmingCharacters(in: .whitespacesAndNewlines) == query {
+            if id == searchRequestID {
                 recommendationsIsLoading = false
             }
         }
 
         do {
             let fetchedBooks = try await OpenLibraryService.shared.searchBooks(
-                query: "author:\"\(author)\""
+                query: "author:\"\(author)\"", background: true
             )
 
             try Task.checkCancellation()
@@ -156,6 +208,8 @@ class SearchViewModel {
         } catch let error as URLError where error.code == .cancelled {
             return
         } catch {
+            guard !Task.isCancelled,
+                  searchText.trimmingCharacters(in: .whitespacesAndNewlines) == query else { return }
             recommendedBooks = []
             print("Error cargando recomendaciones: \(error)")
         }
@@ -206,7 +260,7 @@ class SearchViewModel {
                         do {
                             return try await OpenLibraryService.shared.searchBooks(
                                 query: query,
-                                offset: Int.random(in: 0...5) * 20
+                                offset: Int.random(in: 0...5) * 20, background: true
                             )
                         } catch {
                             return []
@@ -240,7 +294,7 @@ class SearchViewModel {
                 }
             }
 
-            discoveryBooks = discoveredBooks
+            if !discoveredBooks.isEmpty { discoveryBooks = discoveredBooks }
 
         } catch is CancellationError {
             return

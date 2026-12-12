@@ -4,7 +4,9 @@ import SwiftUI
 
 struct CalendarView: View {
 
-    @StateObject private var viewModel: CalendarViewModel
+    @ObservedObject var viewModel: CalendarViewModel
+    @Environment(LibraryViewModel.self) private var library
+    @Environment(QuoteViewModel.self) private var quotes
     @State private var selectedDay: SelectedCalendarDay?
 
     private let columns = Array(
@@ -23,30 +25,39 @@ struct CalendarView: View {
         }
     }
 
-    init(service: CalendarService? = nil) {
-
-        _viewModel = StateObject(
-            wrappedValue: CalendarViewModel(service: service)
-        )
-    }
-
     var body: some View {
 
         VStack(alignment: .leading, spacing: 12) {
 
             calendarHeader
 
-            weekDaysHeader
-
-            calendarGrid
+            if viewModel.isLoading {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical)
+            } else if let errorMessage = viewModel.errorMessage {
+                VStack(spacing: 12) {
+                    Label(errorMessage, systemImage: "exclamationmark.triangle")
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    Button(String(localized: "common_retry")) {
+                        Task { await viewModel.reloadCurrentPeriod() }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .padding(.vertical)
+            } else {
+                weekDaysHeader
+                calendarGrid
+            }
         }
         .padding(.vertical, 12)
         .animation(
             .smooth(duration: 0.35),
             value: viewModel.isExpanded
         )
-        .task {
-            await viewModel.loadMonth()
+        .task(id: [library.readingRevision, quotes.revision]) {
+            await viewModel.reloadCurrentPeriod()
         }
         .sheet(item: $selectedDay) { day in
 

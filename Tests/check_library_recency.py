@@ -16,7 +16,15 @@ struct UserLibraryBook {
 @MainActor final class LibraryService {
     static var fails = false
     static var rows: [UserLibraryBook] = []
-    func getUsersBook(userId: UUID) async throws -> [UserLibraryBook] { Self.rows }
+    static var requests = 0
+    static var paused = false
+    static var pending: CheckedContinuation<Void, Never>?
+    func getUsersBook(userId: UUID) async throws -> [UserLibraryBook] {
+        Self.requests += 1
+        let rows = Self.rows
+        if Self.paused { await withCheckedContinuation { Self.pending = $0 } }
+        return rows
+    }
     func updateBookProgress(userBookId: UUID, currentPage: Int) async throws {
         if Self.fails { throw URLError(.notConnectedToInternet) }
     }
@@ -32,6 +40,7 @@ struct UserLibraryBook {
     func removeBookFromLibrary(userBookId: UUID) async throws {}
 }
 '''
+source += (root / 'Hilo/Helpers/SharedLoad.swift').read_text()
 source += (root / 'Hilo/Features/Library/ViewModels/LibraryViewModel.swift').read_text()
 source += '''
 @main struct Checks {
@@ -65,6 +74,24 @@ source += '''
         LibraryService.rows = vm.userBooks
         try await vm.getUserBooks(userId: UUID())
         assert(vm.userBooks.map(\\.userBookId) == order)
+        let id = UUID()
+        LibraryService.paused = true
+        let first = Task { try await vm.getUserBooks(userId: id) }
+        while LibraryService.pending == nil { await Task.yield() }
+        let second = Task { try await vm.getUserBooks(userId: id) }
+        for _ in 0..<10 { await Task.yield() }
+        assert(LibraryService.requests == 2) // one initial load plus one shared load
+        try await vm.updateBookProgres(userBookId: a.userBookId, currentPage: 95)
+        LibraryService.rows = vm.userBooks
+        LibraryService.paused = false
+        LibraryService.pending?.resume()
+        try await first.value
+        try await second.value
+        assert(vm.userBooks.first?.currentPage == 95)
+        assert(LibraryService.requests == 3)
+        try await vm.getUserBooks(userId: id)
+        assert(LibraryService.requests == 3)
+        print("PASS: shared read, stale response discarded after write, cache reused")
         print("PASS: progress/restart/finish move to front, preserve remaining order, failed writes do not reorder")
     }
 }

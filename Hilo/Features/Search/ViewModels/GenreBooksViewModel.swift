@@ -24,6 +24,7 @@ final class GenreBooksViewModel {
         guard !isLoading, hasMoreBooks else { return }
 
         isLoading = true
+        errorMessage = nil
         defer { isLoading = false }
 
         do {
@@ -34,10 +35,10 @@ final class GenreBooksViewModel {
 
             try Task.checkCancellation()
 
-            let existingIds = Set(books.map(\.externalId))
+            var existingIds = Set(books.map(\.externalId))
 
             books.append(contentsOf: fetchedBooks.filter {
-                !existingIds.contains($0.externalId)
+                existingIds.insert($0.externalId).inserted
             })
 
             currentOffset += pageSize
@@ -48,7 +49,7 @@ final class GenreBooksViewModel {
         } catch let error as URLError where error.code == .cancelled {
             return
         } catch {
-            errorMessage = String(localized: "books_load_error_message")
+            errorMessage = String(localized: "search_load_error")
         }
     }
 }

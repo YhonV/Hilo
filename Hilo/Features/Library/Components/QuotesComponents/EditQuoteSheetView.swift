@@ -14,6 +14,7 @@ struct EditQuoteSheetView: View {
     @State private var quoteText: String
     @State private var pageText: String
 
+    @State private var showScanner = false
     @State private var isSaving = false
     @State private var validationMessage: String?
     @State private var saveErrorMessage: String?
@@ -52,11 +53,14 @@ struct EditQuoteSheetView: View {
                 }
             },
             onCamera: {
-                // En edición no necesitamos OCR por ahora
+                if !isSaving { showScanner = true }
             }
         )
         .padding(.horizontal, 20)
         .padding(.top, 20)
+        .fullScreenCover(isPresented: $showScanner) {
+            QuoteScannerView { text in quoteText = text }
+        }
         .alert(
             String(localized: "update_error_title"),
             isPresented: $showSaveError
@@ -71,6 +75,7 @@ struct EditQuoteSheetView: View {
     }
 
     private func updateQuote() async throws {
+        guard !isSaving else { return }
         guard let input = checkInput() else {
             AppHaptics.error()
             return
@@ -122,6 +127,7 @@ struct EditQuoteSheetView: View {
         }
 
         if let totalPages,
+           totalPages > 0,
            pageNumber > totalPages {
 
             validationMessage =

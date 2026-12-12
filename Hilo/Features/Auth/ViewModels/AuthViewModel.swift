@@ -49,6 +49,7 @@ class AuthViewModel {
                     hour: ReadingReminderService.shared.hour,
                     minute: ReadingReminderService.shared.minute
                 )
+                SearchHistoryService.shared.setUser(session?.user.id)
                 self.session = session
                 self.isAuthenticated = session != nil
                 guard session != nil else {
@@ -144,6 +145,7 @@ class AuthViewModel {
             UserDefaults.standard.removeObject(forKey: key)
         }
         SearchHistoryService.shared.clearHistory()
+        SearchHistoryService.shared.setUser(nil)
         URLCache.shared.removeAllCachedResponses()
         session = nil
         currentUser = nil

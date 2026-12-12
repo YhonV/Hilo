@@ -244,14 +244,7 @@ struct LibraryQuoteHighlightCard: View {
 
     private func loadTemplateImage() async -> UIImage? {
         guard let url = selectedTemplate?.imageURL else { return nil }
-        return await loadImage(url: url)
-    }
-
-    private func loadImage(url: URL) async -> UIImage? {
-        if let cached = ImagePipeline.shared.cache[url]?.image {
-            return cached
-        }
-        return try? await ImagePipeline.shared.image(for: url)
+        return try? await ImagePipeline.shared.image(for: BookCoverSource.request(url.absoluteString, detail: true))
     }
 
     private func saveImageToPhotos() async {
@@ -306,7 +299,7 @@ struct LibraryQuoteHighlightCard: View {
     @ViewBuilder
     private var imageBackground: some View {
         if let imageURL = selectedTemplate?.imageURL {
-            AsyncImage(url: imageURL) { phase in
+            CachedBookImage(url: imageURL, detail: true) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFill()
                 } else {

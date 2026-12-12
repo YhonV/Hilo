@@ -239,43 +239,45 @@ final class LibraryService {
 
     // MARK: - Obtener todos los libros del usuario
     func getUsersBook(userId: UUID) async throws -> [UserLibraryBook] {
-        let response: [UserLibraryBook] = try await supabase
-            .from("user_book")
-            .select("""
-                user_book_id,
-                user_id,
-                book_id,
-                edition_id,
-                status_id,
-                current_page,
-                started_at,
-                finished_at,
-                books (
-                    title,
-                    book_authors (
-                        authors (
-                            name
+        try await collectionPages(identifiedBy: \.userBookId) { range in
+            try await supabase
+                .from("user_book")
+                .select("""
+                    user_book_id,
+                    user_id,
+                    book_id,
+                    edition_id,
+                    status_id,
+                    current_page,
+                    started_at,
+                    finished_at,
+                    books (
+                        title,
+                        book_authors (
+                            authors (
+                                name
+                            )
                         )
+                    ),
+                    book_editions (
+                        isbn,
+                        number_of_pages,
+                        publisher,
+                        published_date,
+                        cover_url
+                    ),
+                    status (
+                        name
                     )
-                ),
-                book_editions (
-                    isbn,
-                    number_of_pages,
-                    publisher,
-                    published_date,
-                    cover_url
-                ),
-                status (
-                    name
-                )
-            """)
-            .eq("user_id", value: userId)
-            .is("deleted_at", value: nil)
-            .order("updated_at", ascending: false, nullsFirst: false)
-            .order("user_book_id", ascending: true)
-            .execute()
-            .value
-        return response
+                """)
+                .eq("user_id", value: userId)
+                .is("deleted_at", value: nil)
+                .order("updated_at", ascending: false, nullsFirst: false)
+                .order("user_book_id", ascending: true)
+                .range(from: range.lowerBound, to: range.upperBound)
+                .execute()
+                .value
+        }
     }
     
     // MARK: - Actualizar progreso de libros
@@ -328,48 +330,6 @@ final class LibraryService {
                     "p_timezone": TimeZone.current.identifier
                 ]
             )
-            .single()
-            .execute()
-            .value
-
-        return response
-    }
-    
-    //MARK: - Obtener libro de un usuario 
-    func getUserBook(userBookId: UUID) async throws -> UserLibraryBook {
-
-        let response: UserLibraryBook = try await supabase
-            .from("user_book")
-            .select("""
-                user_book_id,
-                user_id,
-                book_id,
-                edition_id,
-                status_id,
-                current_page,
-                started_at,
-                finished_at,
-                books (
-                    title,
-                    book_authors (
-                        authors (
-                            name
-                        )
-                    )
-                ),
-                book_editions (
-                    isbn,
-                    number_of_pages,
-                    publisher,
-                    published_date,
-                    cover_url
-                ),
-                status (
-                    name
-                )
-            """)
-            .eq("user_book_id", value: userBookId)
-            .is("deleted_at", value: nil)
             .single()
             .execute()
             .value

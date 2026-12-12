@@ -54,25 +54,7 @@ final class GoogleBooksService {
             throw URLError(.badURL)
         }
 
-        let (data, urlResponse) = try await URLSession.shared.data(
-            from: url
-        )
-
-        guard let httpResponse = urlResponse as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            throw NSError(
-                domain: "GoogleBooks",
-                code: httpResponse.statusCode
-            )
-        }
-
-        let response = try JSONDecoder().decode(
-            GoogleBooksMetadataResponse.self,
-            from: data
-        )
+        let response = try await CatalogClient.shared.get(GoogleBooksMetadataResponse.self, url: url)
 
         let items = response.items ?? []
 

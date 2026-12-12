@@ -31,10 +31,11 @@ enum BookCoverSource {
 /// Keeps existing placeholders/layouts while sharing Nuke's memory and disk caches.
 struct CachedBookImage<Content: View>: View {
     let url: URL?
+    var detail = false
     @ViewBuilder let content: (AsyncImagePhase) -> Content
 
     var body: some View {
-        LazyImage(request: BookCoverSource.request(url?.absoluteString)) { state in
+        LazyImage(request: BookCoverSource.request(url?.absoluteString, detail: detail)) { state in
             if let image = state.image {
                 content(.success(image))
             } else if let error = state.error {

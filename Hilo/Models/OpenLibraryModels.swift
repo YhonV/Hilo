@@ -6,12 +6,12 @@
 //
 import Foundation
 
-struct OpenLibrarySearchResponse: Decodable {
+nonisolated struct OpenLibrarySearchResponse: Decodable {
     let numFound: Int
     let docs: [OpenLibraryBookDTO]
 }
 
-struct OpenLibraryBookDTO: Decodable {
+nonisolated struct OpenLibraryBookDTO: Decodable {
     let key: String
     let title: String
     let authorName: [String]?
@@ -37,15 +37,15 @@ struct OpenLibraryBookDTO: Decodable {
         case publishers = "publisher"
         case numberOfPagesMedian = "number_of_pages_median"
         case editions
-        case subjects = "subjects"
+        case subjects = "subject"
     }
 }
 
-struct OpenLibrarySearchEditionsResponse: Decodable {
+nonisolated struct OpenLibrarySearchEditionsResponse: Decodable {
     let docs: [OpenLibrarySearchEditionDTO]
 }
 
-struct OpenLibrarySearchEditionDTO: Decodable {
+nonisolated struct OpenLibrarySearchEditionDTO: Decodable {
     let key: String
     let title: String
     let coverId: Int?
@@ -59,11 +59,11 @@ struct OpenLibrarySearchEditionDTO: Decodable {
     }
 }
 
-struct OpenLibraryEditionsResponse: Decodable {
+nonisolated struct OpenLibraryEditionsResponse: Decodable {
     let entries: [OpenLibraryEditionDTO]
 }
 
-struct OpenLibraryEditionDTO: Decodable {
+nonisolated struct OpenLibraryEditionDTO: Decodable {
     let key: String
     let title: String
     let covers: [Int]?
@@ -174,16 +174,16 @@ extension OpenLibraryEditionDTO {
     }
 }
 
-struct OpenLibraryLanguageDTO: Decodable {
+nonisolated struct OpenLibraryLanguageDTO: Decodable {
     let key: String
 }
 
-struct OpenLibraryWorkDTO: Decodable {
+nonisolated struct OpenLibraryWorkDTO: Decodable {
     let description: OpenLibraryDescription?
     let subjects: [String]?
 }
 
-enum OpenLibraryDescription: Decodable {
+nonisolated enum OpenLibraryDescription: Decodable {
 
     case text(String)
 
@@ -211,6 +211,6 @@ enum OpenLibraryDescription: Decodable {
     }
 }
 
-struct OpenLibraryDescriptionObject: Decodable {
+nonisolated struct OpenLibraryDescriptionObject: Decodable {
     let value: String
 }

@@ -41,6 +41,9 @@ struct GenreBooksView: View {
                         }
                     }
 
+                    if let error = viewModel.errorMessage {
+                        Text(error).font(.subheadline).foregroundStyle(.secondary)
+                    }
                     if viewModel.hasMoreBooks && !viewModel.isLoading {
                         Button("genre_load_more") {
                             Task {
@@ -85,7 +88,7 @@ struct GenreBooksView: View {
         .navigationTitle(genre.localizedName)
         .navigationBarTitleDisplayMode(.large)
         .task {
-            await viewModel.loadBooks(for: genre)
+            if viewModel.books.isEmpty { await viewModel.loadBooks(for: genre) }
         }
     }
 }

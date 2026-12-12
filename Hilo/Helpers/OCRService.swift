@@ -8,9 +8,11 @@
 import Vision
 import UIKit
 
-struct OCRService {
+nonisolated struct OCRService {
 
-    func extraerTexto(from image: UIImage) throws -> String {
+    @concurrent
+    func extraerTexto(from image: UIImage) async throws -> String {
+        try Task.checkCancellation()
         guard let cgImage = image.cgImage else { return "" }
 
         let request = VNRecognizeTextRequest()
@@ -22,6 +24,7 @@ struct OCRService {
         let requestHandler = VNImageRequestHandler(cgImage: cgImage, options: [:])
 
         try requestHandler.perform([request])
+        try Task.checkCancellation()
 
         guard let observations = request.results else { return "" }
 

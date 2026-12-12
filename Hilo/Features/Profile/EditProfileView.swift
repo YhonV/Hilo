@@ -28,6 +28,13 @@ struct EditProfileView: View {
     @State private var isAvatarLoading = false
     @State private var hasPendingAvatarChange = false
     
+    private var avatarPlaceholder: some View {
+        ProfileAvatarPlaceholder(
+            displayName: displayName.isEmpty ? (authViewModel.currentUser?.displayName ?? "") : displayName,
+            username: username.isEmpty ? (authViewModel.currentUser?.username ?? "") : username
+        )
+    }
+
     var body: some View {
         NavigationStack {
             ZStack() {
@@ -57,22 +64,15 @@ struct EditProfileView: View {
                                                 .resizable()
                                                 .scaledToFill()
 
-                                        case .failure:
-                                            Image(systemName: "person.crop.circle.fill")
-                                                .resizable()
-                                                .foregroundStyle(AppColors.secondaryText)
-
-                                        case .empty:
-                                            ProgressView()
+                                        case .failure, .empty:
+                                            avatarPlaceholder
 
                                         @unknown default:
-                                            EmptyView()
+                                            avatarPlaceholder
                                         }
                                     }
                                 } else {
-                                    Image(systemName: "person.crop.circle.fill")
-                                        .resizable()
-                                        .foregroundStyle(AppColors.secondaryText)
+                                    avatarPlaceholder
                                 }
                             }
                             .frame(width: 115, height: 115)

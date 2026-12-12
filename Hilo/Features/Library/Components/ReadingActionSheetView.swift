@@ -13,6 +13,8 @@ struct ReadingActionSheetView: View {
     @Environment(LibraryViewModel.self) private var libraryViewModel
     
     @State private var currentPage: Int
+    @State private var isSaving = false
+    @State private var showSaveError = false
     
     let bookDetail: UserLibraryBook
     
@@ -71,6 +73,16 @@ struct ReadingActionSheetView: View {
             }
         }
         .padding(20)
+        .disabled(isSaving)
+        .interactiveDismissDisabled(isSaving)
+        .overlay {
+            if isSaving { ProgressView() }
+        }
+        .alert(String(localized: "update_error_title"), isPresented: $showSaveError) {
+            Button(String(localized: "common_ok"), role: .cancel) {}
+        } message: {
+            Text(String(localized: "reading_save_error"))
+        }
     }
 
     // MARK: - Actualizar progreso y finalizar lectura
@@ -120,6 +132,9 @@ struct ReadingActionSheetView: View {
 
             Button {
                 Task {
+                    guard !isSaving else { return }
+                    isSaving = true
+                    defer { isSaving = false }
                     do {
 
                         if hasFinishedReading {
@@ -138,7 +153,7 @@ struct ReadingActionSheetView: View {
 
                     } catch {
                         AppHaptics.error()
-                        print("Error actualizando lectura: \(error)")
+                        showSaveError = true
                     }
                 }
             } label: {
@@ -164,6 +179,9 @@ struct ReadingActionSheetView: View {
 
                 Button {
                     Task {
+                        guard !isSaving else { return }
+                        isSaving = true
+                        defer { isSaving = false }
                         do {
                             try await libraryViewModel.finishReading(userBookId: bookDetail.userBookId)
                             
@@ -173,7 +191,7 @@ struct ReadingActionSheetView: View {
 
                         } catch {
                             AppHaptics.error()
-                            print("Error finalizando lectura: \(error)")
+                            showSaveError = true
                         }
                     }
                 } label: {
@@ -209,7 +227,7 @@ struct ReadingActionSheetView: View {
     private var pageError: String? {
         if currentPage < 0 { return String(localized: "reading_page_error_negative")}
 
-        if let totalPages, currentPage > totalPages { return String(format: String(localized: "reading_page_error_exceeds_total"),totalPages)}
+        if let totalPages, totalPages > 0, currentPage > totalPages { return String(format: String(localized: "reading_page_error_exceeds_total"),totalPages)}
         return nil
     }
 
@@ -227,6 +245,9 @@ struct ReadingActionSheetView: View {
 
             Button {
                 Task {
+                    guard !isSaving else { return }
+                    isSaving = true
+                    defer { isSaving = false }
                     do {
                         try await libraryViewModel.restartReading(userBookId: bookDetail.userBookId)
                         
@@ -235,7 +256,7 @@ struct ReadingActionSheetView: View {
                         dismiss()
                     } catch {
                         AppHaptics.error()
-                        print("Error actualizando progreso: \(error)")
+                        showSaveError = true
                     }
                 }
                 
@@ -259,13 +280,16 @@ struct ReadingActionSheetView: View {
 
             Button {
                 Task {
+                    guard !isSaving else { return }
+                    isSaving = true
+                    defer { isSaving = false }
                     do {
                         try await libraryViewModel.restartReading(userBookId: bookDetail.userBookId)
                         AppHaptics.success()
                         dismiss()
                     } catch {
                         AppHaptics.error()
-                        print("Error actualizando progreso: \(error)")
+                        showSaveError = true
                     }
                 }
             } label: {

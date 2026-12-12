@@ -71,7 +71,7 @@ struct ShareTemplateDefinition: Identifiable, Hashable {
 }
 
 extension Color {
-    init?(hexString: String) {
+    nonisolated init?(hexString: String) {
         let normalized = hexString.trimmingCharacters(in: .whitespacesAndNewlines).replacingOccurrences(of: "#", with: "")
         guard normalized.count == 6, let value = Int(normalized, radix: 16) else { return nil }
         self.init(hex: value)

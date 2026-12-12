@@ -366,3 +366,24 @@
 "account_delete_farewell" = "We’ll miss you so much :(";
 
 "profile_load_error" = "Could not load your profile.";
+
+/* Operation errors */
+"book_save_error" = "Could not save the book. Check your connection and try again.";
+"book_saved_refresh_error" = "The book was saved, but the library could not be refreshed. Reload your library to see the changes.";
+"reading_save_error" = "Could not update your reading. Check your connection and try again.";
+"quote_delete_error" = "Could not delete the quote. Check your connection and try again.";
+
+"quotes_load_error" = "Could not load quotes. Check your connection and try again.";
+
+"search_load_error" = "Could not search for books. Check your connection and try again.";
+
+"profile_no_current_reading" = "No books in progress yet.";
+
+"profile_no_current_reading_hint" = "When you start reading a book from your library, it will appear here.";
+
+"library_refresh_error" = "Could not refresh your library or quotes.";
+"quote_scanning" = "Recognizing text…";
+"quote_scan_error" = "Could not read the text. Try better lighting or adjust the crop.";
+"quote_camera_unavailable" = "The camera is unavailable. You can type the quote instead.";
+"quote_camera_permission" = "Allow camera access in Settings to scan quotes.";
+"privacy_policy" = "Privacy Policy";

@@ -14,11 +14,12 @@ final class CalendarViewModel: ObservableObject {
     @Published private(set) var activities: [CalendarActivity] = []
     @Published var displayedMonth: Date
     @Published var selectedDate: Date?
-    @Published var isExpanded = true
+    @Published var isExpanded = false
 
     @Published private(set) var isLoading = false
     @Published var errorMessage: String?
 
+    private var requestID = UUID()
     private let service: CalendarService
     private let calendar: Calendar
 
@@ -44,6 +45,14 @@ final class CalendarViewModel: ObservableObject {
     }
 
     // MARK: - Cargar actividades
+
+    func reloadCurrentPeriod() async {
+        if isExpanded {
+            await loadMonth()
+        } else {
+            await loadWeek()
+        }
+    }
 
     func loadMonth() async {
 
@@ -96,16 +105,21 @@ final class CalendarViewModel: ObservableObject {
         endDate: Date
     ) async {
 
+        let id = UUID()
+        requestID = id
         isLoading = true
         errorMessage = nil
 
         do {
-            activities = try await service.getCalendarActivities(
+            let result = try await service.getCalendarActivities(
                 startDate: startDate,
                 endDate: endDate
             )
+            guard requestID == id else { return }
+            activities = result
         } catch {
-            errorMessage = String(localized: "calendar_load_error")
+            guard requestID == id else { return }
+            if !Task.isCancelled { errorMessage = String(localized: "calendar_load_error") }
         }
 
         isLoading = false

@@ -61,7 +61,7 @@ final class OpenLibraryService {
     }
 
     // MARK: - Buscar libros
-    func searchBooks(query: String, offset: Int = 0) async throws -> [Book] {
+    func searchBooks(query: String, offset: Int = 0, background: Bool = false) async throws -> [Book] {
 
         let cleanQuery = query.trimmingCharacters(
             in: .whitespacesAndNewlines
@@ -87,7 +87,12 @@ final class OpenLibraryService {
         ]
 
         // Open Library exige mínimo 3 caracteres para q=
-        if cleanQuery.count < 3 {
+        let isbn = cleanQuery.uppercased().filter { !$0.isWhitespace && $0 != "-" }
+        if (isbn.count == 10 || isbn.count == 13),
+           isbn.dropLast().allSatisfy(\.isNumber),
+           isbn.last?.isNumber == true || (isbn.count == 10 && isbn.last == "X") {
+            queryItems.append(URLQueryItem(name: "isbn", value: isbn))
+        } else if cleanQuery.count < 3 {
             queryItems.append(
                 URLQueryItem(
                     name: "title",
@@ -109,37 +114,7 @@ final class OpenLibraryService {
             throw URLError(.badURL)
         }
 
-        var request = URLRequest(url: url)
-
-        request.setValue(
-            "application/json",
-            forHTTPHeaderField: "Accept"
-        )
-
-        request.setValue(
-            "Hilo/1.0",
-            forHTTPHeaderField: "User-Agent"
-        )
-
-        let (data, response) = try await URLSession.shared.data(
-            for: request
-        )
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            throw NSError(
-                domain: "OpenLibrary",
-                code: httpResponse.statusCode
-            )
-        }
-
-        let searchResponse = try JSONDecoder().decode(
-            OpenLibrarySearchResponse.self,
-            from: data
-        )
+        let searchResponse = try await CatalogClient.shared.get(OpenLibrarySearchResponse.self, url: url, background: background)
 
         return searchResponse.docs.map {
             mapToBook($0, query: cleanQuery)
@@ -179,37 +154,7 @@ final class OpenLibraryService {
             throw URLError(.badURL)
         }
 
-        var request = URLRequest(url: url)
-
-        request.setValue(
-            "application/json",
-            forHTTPHeaderField: "Accept"
-        )
-
-        request.setValue(
-            "Hilo/1.0",
-            forHTTPHeaderField: "User-Agent"
-        )
-
-        let (data, response) = try await URLSession.shared.data(
-            for: request
-        )
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            throw NSError(
-                domain: "OpenLibrary",
-                code: httpResponse.statusCode
-            )
-        }
-
-        let editionsResponse = try JSONDecoder().decode(
-            OpenLibraryEditionsResponse.self,
-            from: data
-        )
+        let editionsResponse = try await CatalogClient.shared.get(OpenLibraryEditionsResponse.self, url: url)
 
         return editionsResponse.entries
     }
@@ -239,14 +184,6 @@ final class OpenLibraryService {
             from: query,
             authors: authors
         )
-
-        for edition in editions {
-
-            let score = titleMatchScore(
-                title: edition.title,
-                query: cleanQuery
-            )
-        }
 
         return editions.max { first, second in
 
@@ -381,12 +318,6 @@ final class OpenLibraryService {
         let title: String
         let coverId: Int?
         
-        if dto.title.localizedCaseInsensitiveContains("Amanecer rojo") {
-            print("Título:", dto.title)
-            print("Subjects:", dto.subjects ?? [])
-            print("Géneros:", extractGenres(from: dto.subjects ?? []))
-        }
-
         if useEdition, let edition = preferredEdition {
 
             title = edition.title
@@ -400,7 +331,7 @@ final class OpenLibraryService {
 
         let cover: String
 
-        if let coverId {
+        if let coverId, coverId > 0 {
             cover = "https://covers.openlibrary.org/b/id/\(coverId)-L.jpg"
         } else {
             cover = ""
@@ -438,7 +369,7 @@ final class OpenLibraryService {
     
     // MARK: - Obtener detalle de una obra
     func getWorkDetails(
-        workId: String
+        workId: String, background: Bool = false
     ) async throws -> OpenLibraryWorkDTO {
 
         let cleanWorkId = workId.trimmingCharacters(
@@ -463,39 +394,9 @@ final class OpenLibraryService {
             throw URLError(.badURL)
         }
 
-        var request = URLRequest(url: url)
-
-        request.setValue(
-            "application/json",
-            forHTTPHeaderField: "Accept"
-        )
-
-        request.setValue(
-            "Hilo/1.0",
-            forHTTPHeaderField: "User-Agent"
-        )
-
-        let (data, response) = try await URLSession.shared.data(
-            for: request
-        )
-
-        guard let httpResponse = response as? HTTPURLResponse else {
-            throw URLError(.badServerResponse)
-        }
-
-        guard (200...299).contains(httpResponse.statusCode) else {
-            throw NSError(
-                domain: "OpenLibrary",
-                code: httpResponse.statusCode
-            )
-        }
-
-        return try JSONDecoder().decode(
-            OpenLibraryWorkDTO.self,
-            from: data
-        )
+        return try await CatalogClient.shared.get(OpenLibraryWorkDTO.self, url: url, background: background)
     }
-    
+
     // MARK: - Obtener sinopsis
     func getDescription(
         workId: String

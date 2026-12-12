@@ -16,10 +16,21 @@ final class CalendarService {
 
     /// Reuses the authenticated calendar RPC; quotes are not reading activity.
     func getLastReadingActivity() async throws -> Date? {
-        let activities = try await getCalendarActivities(
-            startDate: Date(timeIntervalSince1970: 0), endDate: Date()
-        )
-        return activities.filter { $0.activityType != .quote }.map(\.date).max()
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.dateFormat = "yyyy-MM-dd"
+        let params = GetCalendarActivitiesParams(startDate: "1970-01-01", endDate: formatter.string(from: Date()))
+        // Apply the filter before limiting the existing table-valued RPC.
+        let latest: [CalendarActivity] = try await supabase
+            .rpc("get_calendar_activities", params: params)
+            .neq("activity_type", value: "quote")
+            .order("date", ascending: false)
+            .limit(1)
+            .execute()
+            .value
+        // Also tolerate older RPCs that return an unfiltered JSON array.
+        return latest.lazy.filter { $0.activityType != .quote }.map(\.date).max()
     }
 
     /// Sum the authoritative per-day deltas, including negative page corrections.

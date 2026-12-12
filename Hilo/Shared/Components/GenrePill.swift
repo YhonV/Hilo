@@ -21,6 +21,8 @@ struct GenrePill: View {
         .font(compact ? .caption : .subheadline)
         .padding(.horizontal, compact ? 10 : 14)
         .frame(minHeight: compact ? 40 : 48)
-        .glassEffect(.regular.tint(genre.color.opacity(0.12)).interactive(), in: .capsule)
+        .background(genre.color.opacity(0.10), in: Capsule())
+        .clipShape(Capsule())
+        .contentShape(Capsule())
     }
 }

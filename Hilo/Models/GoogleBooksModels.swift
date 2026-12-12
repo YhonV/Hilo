@@ -5,15 +5,15 @@
 //  Created by Cactu on 09-10-26.
 //
 
-struct GoogleBooksMetadataResponse: Decodable {
+nonisolated struct GoogleBooksMetadataResponse: Decodable {
     let items: [GoogleBooksMetadataItem]?
 }
 
-struct GoogleBooksMetadataItem: Decodable {
+nonisolated struct GoogleBooksMetadataItem: Decodable {
     let volumeInfo: GoogleBooksMetadataVolumeInfo
 }
 
-struct GoogleBooksMetadataVolumeInfo: Decodable {
+nonisolated struct GoogleBooksMetadataVolumeInfo: Decodable {
     let title: String?
     let authors: [String]?
     let description: String?
@@ -21,7 +21,7 @@ struct GoogleBooksMetadataVolumeInfo: Decodable {
     let industryIdentifiers: [GoogleBooksIndustryIdentifier]?
 }
 
-struct GoogleBooksIndustryIdentifier: Decodable {
+nonisolated struct GoogleBooksIndustryIdentifier: Decodable {
     let type: String
     let identifier: String
 }

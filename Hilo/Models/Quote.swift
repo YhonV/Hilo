@@ -63,6 +63,13 @@ struct UpdateQuoteParams: Encodable {
         case content
         case pageNumber = "page_number"
     }
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(content, forKey: .content)
+        // An omitted field leaves the old page untouched in a PATCH request.
+        try container.encode(pageNumber, forKey: .pageNumber)
+    }
+
 }
 
 struct UpdateQuoteTemplateParams: Encodable {

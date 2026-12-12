@@ -43,7 +43,7 @@ Acceso en el mismo módulo, sección **Retomar el hábito**, desactivado por def
 
 - Criterio: 3 días calendario sin actividad, configurable a 7. Usa la misma hora local que el aviso diario (20:00 inicialmente).
 - Actividad: empezar/retomar, avanzar páginas o finalizar un libro. Abrir la app, ver libros o guardar citas no cuenta.
-- Se consulta `get_calendar_activities` desde CalendarService y se toma la fecha máxima de actividad distinta de cita. La consulta reutiliza el RPC autenticado existente y no requiere migración. Actualmente recupera el historial; para bibliotecas grandes conviene agregar un RPC agregado de última actividad.
+- Se consulta `get_calendar_activities` desde CalendarService y se toma la fecha máxima de actividad distinta de cita. La consulta reutiliza el RPC autenticado existente y no requiere migración. PostgREST filtra las citas, ordena por fecha descendente y devuelve como máximo una fila. Confirmar en el entorno de despliegue que el RPC expone las columnas date y activity_type como resultado tabular.
 - Los avances locales exitosos reinician el plazo inmediatamente; los fallos al guardar y correcciones de página hacia atrás no lo reinician localmente.
 - Sin historial se usa la fecha de activación. Si la primera consulta falla y no hay datos guardados, no se programa hasta poder consultar o registrar lectura.
 - No requiere libros en Leyendo: también permite volver al hábito después de terminar todos los libros.

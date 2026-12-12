@@ -3,6 +3,7 @@ import SwiftUI
 
 struct AdditionalSearchResultsView: View {
     let books: [Book]
+    let model: SearchViewModel
 
     @State private var isExpanded = false
 
@@ -58,6 +59,19 @@ struct AdditionalSearchResultsView: View {
                         .buttonStyle(.plain)
 
                         Divider()
+                    }
+                    if model.loadingMore {
+                        ProgressView().padding()
+                    } else if model.hasMore {
+                        if model.moreFailed {
+                            Text("search_load_error").font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Button {
+                            Task { await model.loadMore() }
+                        } label: {
+                            Text(model.moreFailed ? String(localized: "common_retry") : String(localized: "genre_load_more"))
+                        }
+                        .padding()
                     }
                 }
             }

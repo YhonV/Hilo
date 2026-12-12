@@ -9,6 +9,7 @@ import SwiftUI
 struct HomeView: View {
     @Environment(AuthViewModel.self) private var authViewModel
     @Environment(LibraryViewModel.self) private var libraryViewModel
+    @StateObject private var calendar = CalendarViewModel()
     @State private var weeklyGoal = WeeklyGoalReminderService.shared
     @State private var isLoadingBooks = false
     @State private var booksLoadFailed = false
@@ -33,11 +34,12 @@ struct HomeView: View {
                                 Text(String(localized: "books_load_error_title"))
                                     .font(.subheadline)
                                 Button(String(localized: "common_retry")) {
-                                    Task { await loadBooks() }
+                                    Task { await loadBooks(force: true) }
                                 }
                                 .tint(AppColors.accent)
                             }
-                        } else {
+                        }
+                        if !libraryViewModel.userBooks.isEmpty || (!isLoadingBooks && !booksLoadFailed) {
                             HomeReadingSection(books: libraryViewModel.userBooks)
                         }
 
@@ -46,11 +48,11 @@ struct HomeView: View {
                                 .padding(.top, 8)
                         }
 
-                        CalendarView()
+                        CalendarView(viewModel: calendar)
                             .padding(.top, 8)
 
                         if let userID = authViewModel.currentUser?.id,
-                           loadedBooksForUser == userID, !isLoadingBooks, !booksLoadFailed {
+                           loadedBooksForUser == userID {
                             HomeDiscoverySection(userID: userID, books: libraryViewModel.userBooks)
                                 .padding(.top, 8)
                         }
@@ -62,7 +64,11 @@ struct HomeView: View {
                 }
             }
             .refreshable {
-                await WeeklyGoalReminderService.shared.refresh()
+                async let books: Void = loadBooks(force: true)
+                async let period: Void = calendar.reloadCurrentPeriod()
+                let needsWeekly = weeklyGoal.showsOnHome || weeklyGoal.enabled
+                async let weekly: Void = needsWeekly ? weeklyGoal.refresh() : ()
+                _ = await (books, period, weekly)
             }
             .task(id: authViewModel.currentUser?.id) {
                 await loadBooks()
@@ -70,13 +76,17 @@ struct HomeView: View {
         }
     }
 
-    private func loadBooks() async {
+    private func loadBooks(force: Bool = false) async {
         guard let userID = authViewModel.currentUser?.id else { return }
         isLoadingBooks = true
         booksLoadFailed = false
         defer { isLoadingBooks = false }
         do {
-            try await libraryViewModel.getUserBooks(userId: userID)
+            if force {
+                try await libraryViewModel.refreshUserBooks(userId: userID)
+            } else {
+                try await libraryViewModel.getUserBooks(userId: userID)
+            }
             guard !Task.isCancelled, authViewModel.currentUser?.id == userID else { return }
             loadedBooksForUser = userID
         } catch {
@@ -91,4 +101,5 @@ struct HomeView: View {
     HomeView()
         .environment(AuthViewModel())
         .environment(LibraryViewModel())
+        .environment(QuoteViewModel())
 }

@@ -106,7 +106,7 @@ struct QuoteTemplateEditorSheet: View {
     @ViewBuilder
     private func templatePreviewBackground(_ template: ShareTemplateDefinition) -> some View {
         if let imageURL = template.imageURL {
-            AsyncImage(url: imageURL) { phase in
+            CachedBookImage(url: imageURL, detail: true) { phase in
                 if let image = phase.image {
                     image.resizable().scaledToFill()
                 } else if case .failure = phase {
@@ -151,7 +151,7 @@ private struct QuoteTemplatePreview: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background {
             if let imageURL = template.imageURL {
-                AsyncImage(url: imageURL) { phase in
+                CachedBookImage(url: imageURL, detail: true) { phase in
                     if let image = phase.image {
                         image.resizable().scaledToFill()
                     } else {

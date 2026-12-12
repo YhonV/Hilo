@@ -50,7 +50,7 @@ enum HomeDiscoveryRanking {
         return suggestions
     }
 
-    private static func workKey(_ value: String) -> String {
+    nonisolated private static func workKey(_ value: String) -> String {
         value.split(separator: "/").last.map(String.init) ?? value
     }
 
@@ -114,11 +114,15 @@ final class HomeDiscoveryViewModel {
                 do {
                     DiscoveryDiagnostics.log("Search subject=\(query.genre.searchTerm), offset=\(page * 20)")
                     let results = try await OpenLibraryService.shared.searchBooks(
-                        query: "subject:\"\(query.genre.searchTerm)\"", offset: page * 20
+                        query: "subject:\"\(query.genre.searchTerm)\"", offset: page * 20, background: true
                     )
                     successfulQueries += 1
                     DiscoveryDiagnostics.log("Search \(query.genre.rawValue): \(results.count) books, \(results.filter { !$0.cover.isEmpty }.count) with cover")
                     pools.append((query.genre, results, query.exploration))
+                    if requestID == token && suggestions.isEmpty {
+                        suggestions = HomeDiscoveryRanking.suggestions(from: pools, excluding: library)
+                        favoriteGenres = preferred
+                    }
                 } catch {
                     DiscoveryDiagnostics.log("Search failed for \(query.genre.rawValue): \(String(reflecting: error))")
                     try Task.checkCancellation()

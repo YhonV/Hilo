@@ -34,19 +34,18 @@ struct MainTabView: View {
         .environment(quoteViewModel)
         .environment(libraryViewModel)
         .task(id: authViewModel.currentUser?.id) {
-            guard let id = authViewModel.currentUser?.id else { return }
-            try? await libraryViewModel.getUserBooks(userId: id)
-            syncReminders()
+            guard authViewModel.currentUser != nil else { return }
             await refreshReminderProgress()
         }
-        .onChange(of: libraryViewModel.userBooks.map { "\($0.userBookId):\($0.statusId):\($0.currentPage ?? 0):\($0.startedAt ?? "")" }) {
+        .onChange(of: libraryViewModel.revision) {
             syncReminders()
-            Task { await refreshReminderProgress() }
+        }
+        .onChange(of: libraryViewModel.readingRevision) {
+            Task { await refreshReminderProgress(afterWrite: true) }
         }
         .onChange(of: libraryViewModel.lastReadingAction) {
             if let id = authViewModel.currentUser?.id, let date = libraryViewModel.lastReadingAction {
                 ReadingReminderService.shared.recordActivity(userID: id, at: date)
-                Task { await WeeklyGoalReminderService.shared.refresh() }
             }
         }
         .onChange(of: scenePhase) {
@@ -58,9 +57,12 @@ struct MainTabView: View {
         }
     }
 
-    private func refreshReminderProgress() async {
-        async let activity: Void = ReadingReminderService.shared.refreshActivity()
-        async let weekly: Void = WeeklyGoalReminderService.shared.refresh()
+    private func refreshReminderProgress(afterWrite: Bool = false) async {
+        let reminders = ReadingReminderService.shared
+        let goal = WeeklyGoalReminderService.shared
+        async let activity: Void = reminders.inactivityEnabled ? reminders.refreshActivity() : ()
+        let needsWeekly = (goal.enabled || goal.showsOnHome) && (afterWrite || !goal.isLoading)
+        async let weekly: Void = needsWeekly ? goal.refresh() : ()
         _ = await (activity, weekly)
     }
 

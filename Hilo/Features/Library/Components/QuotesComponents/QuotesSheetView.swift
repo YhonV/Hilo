@@ -7,15 +7,8 @@
 import SwiftUI
 import UIKit
 
-enum OCRFlowStep {
-    case camera
-    case crop
-}
-
 struct QuotesSheetView: View {
     
-    // MARK: - Servicios
-    private let ocrService = OCRService()
 
     // MARK: - Estado
     @State private var mode: QuoteSheetMode = .options
@@ -31,8 +24,6 @@ struct QuotesSheetView: View {
     @State private var showSaveError: Bool = false
     
     @State private var showOCRFlow = false
-    @State private var ocrStep: OCRFlowStep = .camera
-    @State private var capturedImage: UIImage?
     
     // MARK: - Datos
     let bookDetail: UserLibraryBook
@@ -69,47 +60,13 @@ struct QuotesSheetView: View {
         }
         .fullScreenCover(isPresented: $showOCRFlow) {
 
-            switch ocrStep {
-
-            case .camera:
-
-                CameraPickerView(
-                    onCapture: { image in
-                        capturedImage = image
-                        ocrStep = .crop
-                    },
-                    onCancel: {
-                        showOCRFlow = false
-                    }
-                )
-                .ignoresSafeArea()
-
-            case .crop:
-
-                if let capturedImage {
-
-                    CropImageView(
-                        image: capturedImage,
-                        onCancel: {
-                            self.capturedImage = nil
-                            ocrStep = .camera
-                        },
-                        onCrop: { croppedImage in
-
-                            processOCR(from: croppedImage)
-
-                            showOCRFlow = false
-                            self.capturedImage = nil
-                        }
-                    )
-
-                } else {
-                    ProgressView()
-                }
+            QuoteScannerView { text in
+                quoteText = text
+                sourceType = .ocr
+                mode = .manual
             }
         }
     }
-    
 
     // MARK: - Selector de método
     private var quoteMethodSelector: some View {
@@ -180,13 +137,12 @@ struct QuotesSheetView: View {
 
     private func openCamera() {
         guard !isSaving else { return }
-        capturedImage = nil
-        ocrStep = .camera
         showOCRFlow = true
     }
 
     // MARK: - Guardar cita
     private func saveQuote() async throws {
+        guard !isSaving else { return }
         guard let input = checkInput() else {
             AppHaptics.error()
             return
@@ -227,26 +183,11 @@ struct QuotesSheetView: View {
             validationMessage = String(localized: "quote_invalid_page")
             return nil
         }
-        if let totalPages = bookDetail.edition.numberOfPages, pageNumber > totalPages {
+        if let totalPages = bookDetail.edition.numberOfPages, totalPages > 0, pageNumber > totalPages {
             validationMessage = String(format: String(localized: "book_total_pages_message"), totalPages)
             return nil
         }
 
         return (content: textoFormateado, pageNumber: pageNumber)
-    }
-    
-    private func processOCR(from image: UIImage) {
-        do {
-            let recognizedText = try ocrService.extraerTexto(
-                from: image
-            )
-
-            quoteText = recognizedText
-            sourceType = .ocr
-            mode = .manual
-
-        } catch {
-            print("Error realizando OCR: \(error)")
-        }
     }
 }

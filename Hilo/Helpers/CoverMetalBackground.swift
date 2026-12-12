@@ -4,10 +4,12 @@ import SwiftUI
 struct CoverMetalBackground: View {
     let coverURL: String?
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
     @State private var palette = CoverPalette.fallback
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion || scenePhase != .active || ProcessInfo.processInfo.isLowPowerModeEnabled)) { context in
             let time = context.date.timeIntervalSinceReferenceDate
             MeshGradient(
                 width: 3,

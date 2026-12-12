@@ -11,9 +11,6 @@ import SwiftUI
 @Observable
 final class ProfileViewModel {
 
-    // MARK: - Services
-
-    private let profileService = ProfileService()
 
 
     // MARK: - Profile
@@ -38,23 +35,8 @@ final class ProfileViewModel {
     var favoriteGenre: String = ""
 
 
-    // MARK: - State
-
-    var isLoading = false
-    var errorMessage: String?
-
     // MARK: - Currently Reading
     var currentlyReadingBooks: [CurrentlyReadingBook] = []
-
-    private var loadedUserID: UUID?
-    private var lastLoadedAt: Date?
-    private let cacheLifetime: TimeInterval = 300
-
-    var isCacheFresh: Bool {
-        guard let loadedUserID, let lastLoadedAt else { return false }
-        return loadedUserID == currentUserID && Date().timeIntervalSince(lastLoadedAt) < cacheLifetime
-    }
-    private var currentUserID: UUID? { loadedUserID }
 
     /// Reuses the already loaded library snapshot so progress changes appear
     /// immediately when returning to ProfileView, without another network call.
@@ -95,91 +77,16 @@ final class ProfileViewModel {
             }
     }
 
+    private static let fractionalTimestamp: ISO8601DateFormatter = {
+        let formatter = ISO8601DateFormatter()
+        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return formatter
+    }()
+
+    private static let timestamp = ISO8601DateFormatter()
+
     private static func parseDate(_ value: String) -> Date? {
-        let iso = ISO8601DateFormatter()
-        iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        if let date = iso.date(from: value) { return date }
-
-        iso.formatOptions = [.withInternetDateTime]
-        if let date = iso.date(from: value) { return date }
-
-        let dayFormatter = DateFormatter()
-        dayFormatter.calendar = Calendar(identifier: .gregorian)
-        dayFormatter.locale = Locale(identifier: "en_US_POSIX")
-        dayFormatter.dateFormat = "yyyy-MM-dd"
-        return dayFormatter.date(from: value)
-    }
-    
-    // MARK: - Load Profile
-
-    func loadProfileData(userId: UUID) async {
-
-        guard !isCacheFresh || loadedUserID != userId else { return }
-
-        isLoading = true
-        errorMessage = nil
-
-        defer {
-            isLoading = false
-        }
-
-        async let statsTask: Void = loadBasicStats(userId: userId)
-        async let currentTask: Void = loadCurrentlyReading(userId: userId)
-        _ = await (statsTask, currentTask)
-        loadedUserID = userId
-        lastLoadedAt = Date()
-//        await loadQuotes(userId: userId)
-//        await loadActivityStats(userId: userId)
-    }
-
-
-    // MARK: - Basic Stats
-
-    private func loadBasicStats(userId: UUID) async {
-        do {
-            print("Inicia carga de estadísticas")
-            let rows = try await profileService.getReadingStats(uid: userId)
-            print("Devuelve información")
-            readCount = rows.filter { $0.statusId == BookStatus.read.id }.count
-            readingCount = rows.filter { $0.statusId == BookStatus.reading.id }.count
-            toReadCount = rows.filter { $0.statusId == BookStatus.toRead.id }.count
-            pagesRead = rows.compactMap(\.currentPage).reduce(0, +)
-
-        } catch {
-            print("Error cargando estadísticas:", error)
-        }
-    }
-
-    // MARK: - Currently Reading
-
-    private func loadCurrentlyReading(userId: UUID) async {
-        do {
-            currentlyReadingBooks = try await profileService
-                .getCurrentReadingBooks(uid: userId)
-        } catch {
-            print("Error cargando libros actuales:", error)
-        }
-    }
-
-
-    // MARK: - Quotes
-
-    private func loadQuotes(userId: UUID) async {
-
-        // TODO:
-        // Obtener citas del usuario
-        // Idealmente las últimas o favoritas
-    }
-
-
-    // MARK: - Activity Stats
-
-    private func loadActivityStats(userId: UUID) async {
-
-        // TODO:
-        // Total páginas leídas
-        // Rating promedio
-        // Cantidad de reseñas
-        // Género favorito
+        if value.count == 10 { return ReadingDay.parse(value) }
+        return fractionalTimestamp.date(from: value) ?? timestamp.date(from: value)
     }
 }

@@ -19,12 +19,7 @@ enum CoverPalette {
     static func cachedColors(for source: String?) -> [Color]? {
         let request = BookCoverSource.request(source)
         guard let key = request.url?.absoluteString else { return nil }
-        if let colors = cachedPalettes[key] { return colors }
-        guard let image = BookCoverSource.cachedImage(source) else { return nil }
-        let colors = extract(from: image)
-        if cachedPalettes.count >= 200 { cachedPalettes.removeAll() }
-        cachedPalettes[key] = colors
-        return colors
+        return cachedPalettes[key]
     }
 
     static func colors(for coverURL: String?) async -> [Color] {
@@ -46,27 +41,25 @@ enum CoverPalette {
         }
 
         guard let image else { return fallback }
-        let colors = extract(from: image)
+        let colors = await ImagePalette.shared.extract(from: image)
+        guard !Task.isCancelled, colors.count == 3 else { return fallback }
         if cachedPalettes.count >= 200 { cachedPalettes.removeAll() }
         cachedPalettes[key] = colors
         return colors
     }
 
-    private static func extract(from image: UIImage) -> [Color] {
-        guard let ciImage = CIImage(image: image) else { return fallback }
+}
 
-        let maxDimension: CGFloat = 180
-        let scale = min(1, maxDimension / max(image.size.width, image.size.height))
-        let size = CGSize(width: image.size.width * scale, height: image.size.height * scale)
-        let resized = UIGraphicsImageRenderer(size: size).image { _ in
-            image.draw(in: CGRect(origin: .zero, size: size))
-        }
-        guard let resizedCI = CIImage(image: resized) else { return fallback }
+/// Reuse Core Image resources and avoid rendering intermediate UIKit bitmaps.
+actor ImagePalette {
+    static let shared = ImagePalette()
+    private let context = CIContext(options: [.cacheIntermediates: false])
 
-        let context = CIContext()
-        let extent = resizedCI.extent
-        let sliceHeight = extent.height / 3
-        let colors = (0..<3).compactMap { index -> Color? in
+    func extract(from image: UIImage, count: Int = 3) -> [Color] {
+        guard count > 0, let ciImage = CIImage(image: image) else { return [] }
+        let extent = ciImage.extent
+        let sliceHeight = extent.height / CGFloat(count)
+        return (0..<count).compactMap { index -> Color? in
             let rect = CGRect(
                 x: extent.minX,
                 y: extent.maxY - CGFloat(index + 1) * sliceHeight,
@@ -74,26 +67,15 @@ enum CoverPalette {
                 height: sliceHeight
             )
             let filter = CIFilter.areaAverage()
-            filter.inputImage = resizedCI
+            filter.inputImage = ciImage
             filter.extent = rect
-
             guard let output = filter.outputImage else { return nil }
             var bytes = [UInt8](repeating: 0, count: 4)
-            context.render(
-                output,
-                toBitmap: &bytes,
-                rowBytes: 4,
-                bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
-                format: .RGBA8,
-                colorSpace: CGColorSpaceCreateDeviceRGB()
-            )
-            return Color(
-                red: Double(bytes[0]) / 255,
-                green: Double(bytes[1]) / 255,
-                blue: Double(bytes[2]) / 255
-            )
+            context.render(output, toBitmap: &bytes, rowBytes: 4,
+                           bounds: CGRect(x: 0, y: 0, width: 1, height: 1),
+                           format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+            return Color(red: Double(bytes[0]) / 255, green: Double(bytes[1]) / 255,
+                         blue: Double(bytes[2]) / 255)
         }
-
-        return colors.count == 3 ? colors : fallback
     }
 }
