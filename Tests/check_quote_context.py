@@ -5,6 +5,7 @@ import tempfile
 
 root = Path(__file__).resolve().parents[1]
 source = (root / 'Hilo/Models/Quote.swift').read_text()
+source += (root / 'Hilo/Features/Library/Components/QuotesComponents/QuotePresentation.swift').read_text()
 source += r'''
 @main struct Checks {
     static func main() throws {
@@ -24,6 +25,17 @@ source += r'''
         assert(quote.bookContext?.book?.title == "Book title")
         assert(quote.bookContext?.edition?.numberOfPages == 250)
         assert(quote.pageNumber == 12)
+        var multiline = quote
+        multiline.content = "Uno\n\nDos\n \nTres\n\nCuatro"
+        assert(multiline.preview.text == "Uno\nDos\nTres\nCuatro")
+        assert(!multiline.preview.isTruncated)
+        assert(multiline.fullText == multiline.content)
+        multiline.content += "\nCinco"
+        assert(multiline.preview.isTruncated && multiline.preview.text.hasSuffix("Cuatro…"))
+        multiline.content = String(repeating: "á", count: 161)
+        assert(multiline.preview.isTruncated && multiline.preview.text.count == 161)
+        assert(multiline.fullText == multiline.content)
+        print("PASS: compact previews, genuine truncation and original quote text")
         joined["user_book"] = ["books": ["title": "Book without cover"], "book_editions": NSNull()]
         let noCover = try decode(joined)
         assert(noCover.bookContext?.book?.title == "Book without cover")

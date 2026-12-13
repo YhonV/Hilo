@@ -1,47 +1,23 @@
-//
-//  ProfileViewModel.swift
-//  Hilo
-//
-//  Created by Cactu on 06-09-26.
-//
+import Foundation
 
-import SwiftUI
+/// One snapshot for the summary, annual shelf and history. An undated book
+/// counts as read, but cannot be attributed to a particular year.
+struct ProfileReadingSummary {
+    struct Completion {
+        let book: UserLibraryBook
+        let date: Date?
+    }
 
-@MainActor
-@Observable
-final class ProfileViewModel {
+    let year: Int
+    let history: [Completion]
+    let thisYear: [Completion]
+    let readingCount: Int
+    let toReadCount: Int
+    let pagesRead: Int
+    let pagesRemaining: Int
 
-
-
-    // MARK: - Profile
-
-    let avatar = ProfileAvatar()
-    var coverImage: UIImage? { avatar.image }
-
-
-    // MARK: - Basic stats
-
-    var readCount: Int = 0
-    var readingCount: Int = 0
-    var toReadCount: Int = 0
-
-    // MARK: - Activity
-
-    var pagesRead: Int = 0
-    var pagesRemaining: Int = 0
-    var finishedThisYear: Int = 0
-    var averageRating: Double = 0
-    var reviewsCount: Int = 0
-    var favoriteGenre: String = ""
-
-
-    // MARK: - Currently Reading
-    var currentlyReadingBooks: [CurrentlyReadingBook] = []
-
-    /// Reuses the already loaded library snapshot so progress changes appear
-    /// immediately when returning to ProfileView, without another network call.
-    func syncFromLibrary(_ books: [UserLibraryBook]) {
-        readCount = books.filter { $0.statusId == BookStatus.read.id }.count
+    init(books: [UserLibraryBook], today: Date = .now, calendar: Calendar = .autoupdatingCurrent) {
+        year = calendar.component(.year, from: today)
         readingCount = books.filter { $0.statusId == BookStatus.reading.id }.count
         toReadCount = books.filter { $0.statusId == BookStatus.toRead.id }.count
         pagesRead = books.compactMap(\.currentPage).reduce(0, +)
@@ -49,44 +25,67 @@ final class ProfileViewModel {
             guard let pages = book.edition.numberOfPages, pages > 0 else { return total }
             return total + max(pages - (book.currentPage ?? 0), 0)
         }
-        let currentYear = Calendar.autoupdatingCurrent.component(.year, from: Date())
-        finishedThisYear = books.filter { book in
-            guard book.statusId == BookStatus.read.id,
-                  let finishedAt = book.finishedAt,
-                  let date = Self.parseDate(finishedAt) else { return false }
-            return Calendar.autoupdatingCurrent.component(.year, from: date) == currentYear
-        }.count
-
-        currentlyReadingBooks = books
-            .filter { $0.statusId == BookStatus.reading.id }
-            .map { book in
-                CurrentlyReadingBook(
-                    userBookId: book.userBookId,
-                    currentPage: book.currentPage ?? 0,
-                    book: CurrentBook(
-                        title: book.book.title,
-                        authors: book.book.bookAuthors.map {
-                            CurrentBookAuthor(name: $0.author.name)
-                        }
-                    ),
-                    edition: CurrentBookEdition(
-                        numberOfPages: book.edition.numberOfPages,
-                        coverURL: book.edition.coverUrl
-                    )
-                )
-            }
+        history = books.filter { $0.statusId == BookStatus.read.id }.map { book in
+            Completion(book: book, date: book.finishedAt.flatMap(Self.parseDate))
+        }.sorted { ($0.date ?? .distantPast) > ($1.date ?? .distantPast) }
+        thisYear = history.filter { item in
+            guard let date = item.date else { return false }
+            return calendar.isDate(date, equalTo: today, toGranularity: .year)
+        }
     }
 
-    private static let fractionalTimestamp: ISO8601DateFormatter = {
-        let formatter = ISO8601DateFormatter()
-        formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-        return formatter
-    }()
-
-    private static let timestamp = ISO8601DateFormatter()
-
-    private static func parseDate(_ value: String) -> Date? {
+    nonisolated private static func parseDate(_ value: String) -> Date? {
         if value.count == 10 { return ReadingDay.parse(value) }
-        return fractionalTimestamp.date(from: value) ?? timestamp.date(from: value)
+        return (try? Date.ISO8601FormatStyle(includingFractionalSeconds: true).parse(value))
+            ?? (try? Date.ISO8601FormatStyle().parse(value))
+    }
+}
+
+/// Store references only. Titles, quote text and progress always come from the live library.
+struct ProfileChoices: Codable, Equatable {
+    var favorites: [UUID] = []
+    var quoteID: UUID?
+
+    static func key(for userID: UUID) -> String { "profileChoices.\(userID.uuidString)" }
+
+    static func load(for userID: UUID, defaults: UserDefaults = .standard) -> Self {
+        guard let data = defaults.data(forKey: key(for: userID)),
+              let choices = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
+        return choices
+    }
+
+    func save(for userID: UUID, defaults: UserDefaults = .standard) {
+        defaults.set(try? JSONEncoder().encode(self), forKey: Self.key(for: userID))
+    }
+
+    func books(in library: [UserLibraryBook]) -> [UserLibraryBook] {
+        let byID = Dictionary(uniqueKeysWithValues: library.map { ($0.userBookId, $0) })
+        return favorites.compactMap { byID[$0] }
+    }
+}
+
+struct ProfileActivity {
+    let weeks: [[Date]]
+    let today: Date
+    var counts: [Date: Int] = [:]
+
+    init(today: Date, calendar: Calendar = .autoupdatingCurrent) {
+        self.today = calendar.startOfDay(for: today)
+        let start = calendar.dateInterval(of: .weekOfYear, for: today)?.start ?? today
+        weeks = (-15...0).map { week in
+            (0..<7).compactMap { day in
+                calendar.date(byAdding: .day, value: 7 * week + day, to: start)
+                    .map { calendar.startOfDay(for: $0) }
+            }
+        }
+    }
+
+    mutating func record(_ activities: [CalendarActivity], calendar: Calendar = .autoupdatingCurrent) {
+        counts = [:]
+        guard let first = weeks.first?.first else { return }
+        for activity in activities where activity.activityType != .quote {
+            let day = calendar.startOfDay(for: activity.date)
+            if day >= first && day <= today { counts[day, default: 0] += 1 }
+        }
     }
 }

@@ -94,13 +94,13 @@ struct QuoteShareCardView: View {
                 Image(uiImage: templateImage)
                     .resizable()
                     .scaledToFill()
-                    .overlay(Color.black.opacity(template.config.overlayOpacity ?? 0.2))
+                    .overlay(template.imageOverlay)
             } else {
-                LinearGradient(colors: gradientColors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: template.backgroundColors, startPoint: .topLeading, endPoint: .bottomTrailing)
             }
         default:
             LinearGradient(
-                colors: gradientColors,
+                colors: template.backgroundColors,
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -110,10 +110,6 @@ struct QuoteShareCardView: View {
     private var meshColors: [Color] {
         let colors = palette.count >= 3 ? palette : CoverPalette.fallback
         return [colors[0], colors[0], colors[1], colors[0], colors[1], colors[2], colors[1], colors[2], colors[2]]
-    }
-
-    private var gradientColors: [Color] {
-        template.colors.isEmpty ? [AppColors.surface, AppColors.border] : template.colors
     }
 
     private var quoteFontSize: CGFloat {

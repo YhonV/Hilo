@@ -9,16 +9,12 @@ final class ShareTemplateService {
     private let logger = Logger(subsystem: "com.hilo.app", category: "share-templates")
     private(set) var cachedTemplates: [ShareTemplateDefinition] = []
 
-    var cachedDefaultTemplate: ShareTemplateDefinition? {
-        cachedTemplates.first(where: { $0.isDefault }) ?? cachedTemplates.first
-    }
-
     private var loadedAt: Date?
     private let load = SharedLoad()
     private let catalogID = UUID()
 
     func getTemplates() async throws -> [ShareTemplateDefinition] {
-        if let loadedAt, Date().timeIntervalSince(loadedAt) < 900 { return cachedTemplates }
+        if !cachedTemplates.isEmpty, let loadedAt, Date().timeIntervalSince(loadedAt) < 900 { return cachedTemplates }
         try await load.run(for: catalogID) { [self] in
             try await fetchTemplates()
         } publish: { [self] templates in

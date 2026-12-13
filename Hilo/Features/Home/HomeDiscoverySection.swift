@@ -11,82 +11,65 @@ struct HomeDiscoverySection: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 12) {
             HStack {
-                let layout = dynamicTypeSize.isAccessibilitySize
-                    ? AnyLayout(VStackLayout(alignment: .leading, spacing: 2))
-                    : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 8))
-                layout {
-                    Text(String(localized: "home_discovery_title"))
-                        .font(.headline)
-                        .fixedSize(horizontal: true, vertical: false)
-                    Text(model.favoriteGenres.isEmpty
-                         ? String(localized: "home_discovery_explore")
-                         : String(localized: "home_discovery_library_genres"))
-                        .font(.caption)
-                        .foregroundStyle(AppColors.secondaryText)
-                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
-                        .minimumScaleFactor(0.85)
-                }
+                Text("home_discovery_title")
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 Button {
                     Task { await model.load(userID: userID, books: books, force: true) }
                 } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .frame(width: 44, height: 44)
-                }
-                .buttonStyle(.plain)
-                .foregroundStyle(AppColors.accent)
-                .disabled(model.isLoading)
-                .accessibilityLabel(String(localized: "search_discover_refresh"))
-            }
-
-            if !model.favoriteGenres.isEmpty {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(model.favoriteGenres, id: \.self) { genre in
-                            NavigationLink {
-                                GenreBooksView(genre: genre)
-                            } label: {
-                                GenrePill(genre: genre)
-                            }
-                            .buttonStyle(.plain)
+                    Group {
+                        if model.isLoading {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "arrow.clockwise")
                         }
                     }
-                    .padding(.vertical, 2)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
                 }
+                .foregroundStyle(AppColors.accent)
+                .disabled(model.isLoading)
+                .accessibilityLabel("search_discover_refresh")
             }
 
-            if model.isLoading && model.suggestions.isEmpty {
-                ProgressView().frame(maxWidth: .infinity, minHeight: 180)
-            } else if model.failed && model.suggestions.isEmpty {
-                Text(String(localized: "home_discovery_error"))
-                    .font(.subheadline)
-                    .foregroundStyle(AppColors.titles)
-            } else if model.suggestions.isEmpty {
-                Text(String(localized: "home_discovery_empty"))
-                    .font(.subheadline)
-                    .foregroundStyle(AppColors.titles)
+            if model.suggestions.isEmpty {
+                if model.isLoading {
+                    HStack(spacing: 18) {
+                        ForEach(0..<3, id: \.self) { _ in
+                            Rectangle().fill(.quaternary).aspectRatio(2.0 / 3, contentMode: .fit)
+                        }
+                    }
+                    .accessibilityHidden(true)
+                } else {
+                    Text(model.failed ? String(localized: "home_discovery_error")
+                                      : String(localized: "home_discovery_empty"))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             } else {
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(alignment: .top, spacing: 16) {
+                    LazyHStack(alignment: .top, spacing: 18) {
                         ForEach(model.suggestions) { suggestion in
                             NavigationLink {
                                 BookDetailView(book: suggestion.book)
                             } label: {
-                                VStack(alignment: .leading, spacing: 8) {
-                                    BookCoverView(url: suggestion.book.cover, width: 112, height: 164)
+                                let authors = suggestion.book.authors.joined(separator: ", ")
+                                VStack(alignment: .leading, spacing: 4) {
+                                    ShelfBookCover(url: suggestion.book.cover, title: suggestion.book.title,
+                                                  authors: authors, width: 124)
+                                        .padding(.bottom, 7)
                                     Text(suggestion.book.title)
                                         .font(.subheadline.weight(.semibold))
-                                        .foregroundStyle(AppColors.titles)
-                                        .lineLimit(2, reservesSpace: true)
-                                    Text(suggestion.book.authors.joined(separator: ", "))
+                                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 2)
+                                    Text(authors)
                                         .font(.caption)
-                                        .foregroundStyle(AppColors.titles)
-                                        .lineLimit(1)
-                                    GenrePill(genre: suggestion.genre, compact: true)
+                                        .foregroundStyle(.secondary)
+                                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? nil : 1)
                                 }
-                                .frame(width: 128, alignment: .leading)
+                                .frame(width: 124, alignment: .leading)
                                 .multilineTextAlignment(.leading)
                             }
                             .buttonStyle(.plain)
@@ -95,7 +78,23 @@ struct HomeDiscoverySection: View {
                     .scrollTargetLayout()
                 }
                 .scrollTargetBehavior(.viewAligned)
-                if model.isLoading { ProgressView().frame(maxWidth: .infinity) }
+                .scrollClipDisabled()
+            }
+
+            if !model.favoriteGenres.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 20) {
+                        ForEach(model.favoriteGenres, id: \.self) { genre in
+                            NavigationLink {
+                                GenreBooksView(genre: genre)
+                            } label: {
+                                Text(genre.localizedName)
+                                    .font(.subheadline.weight(.medium))
+                                    .frame(minHeight: 44)
+                            }
+                        }
+                    }
+                }
             }
         }
         .task(id: libraryKey) {

@@ -1,92 +1,84 @@
 import SwiftUI
 
 struct LibraryView: View {
-
-    @Environment(QuoteViewModel.self) private var quoteViewModel
-    @Environment(LibraryViewModel.self) private var libraryViewModel
-    @State private var showsQuotesGrid = false
+    @Environment(QuoteViewModel.self) private var quotes
+    @Environment(LibraryViewModel.self) private var library
+    @Environment(AuthViewModel.self) private var auth
+    @State private var layout = LibraryLayout.grid
+    @State private var order = LibraryOrder.recent
 
     var body: some View {
         NavigationStack {
-            ZStack {
-                AppColors.background.ignoresSafeArea()
-                ScrollView {
-                    VStack(spacing: 16) {
-                        // MARK: - Leyendo, leídos y por leer
-                        VStack(spacing: 16) {
-                            LibraryBooksSectionView(userLibraryBooks: libraryViewModel.userBooks)
-
-                            VStack(alignment: .leading, spacing: 12) {
-                                HStack {
-                                    Text(String(localized: "quotes_yours"))
-                                        .font(.headline)
-
-                                    Spacer()
-
-                                    if !quoteViewModel.userQuotes.isEmpty {
-                                        Button {
-                                            AppHaptics.selection()
-                                            showsQuotesGrid.toggle()
-                                        } label: {
-                                            Label(
-                                                showsQuotesGrid
-                                                    ? String(localized: "collection_show_carousel")
-                                                    : String(localized: "quotes_show_grid"),
-                                                systemImage: showsQuotesGrid
-                                                    ? "rectangle.portrait.on.rectangle.portrait"
-                                                    : "square.grid.2x2"
-                                            )
-                                            .labelStyle(.iconOnly)
-                                            .font(.body.weight(.medium))
-                                            .frame(width: 28, height: 28)
-                                        }
-                                        .buttonStyle(.glass)
-                                        .buttonBorderShape(.circle)
-                                        .controlSize(.regular)
-                                        .tint(AppColors.accent)
-                                    }
-                                }
-
-                                if quoteViewModel.userQuotes.isEmpty {
-                                    EmptyQuoteCard(style: .surface)
-                                } else {
-                                    Group {
-                                        if showsQuotesGrid {
-                                            LazyVGrid(
-                                                columns: [GridItem(.adaptive(minimum: 280), spacing: 14, alignment: .top)],
-                                                alignment: .leading,
-                                                spacing: 14
-                                            ) {
-                                                ForEach(quoteViewModel.userQuotes, id: \.id) { quote in
-                                                    LibraryQuoteHighlightCard(quote: quote)
-                                                }
-                                            }
-                                        } else {
-                                            ScrollView(.horizontal, showsIndicators: false) {
-                                                LazyHStack(alignment: .top, spacing: 14) {
-                                                    ForEach(quoteViewModel.userQuotes, id: \.id) { quote in
-                                                        LibraryQuoteHighlightCard(quote: quote)
-                                                            .containerRelativeFrame(.horizontal) { width, _ in
-                                                                max(0, width - 28)
-                                                            }
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                    .transaction { transaction in
-                                        transaction.animation = nil
-                                    }
-                                }
-                            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    NavigationLink {
+                        SavedQuotesView()
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: "quote.opening")
+                                .foregroundStyle(AppColors.accent)
+                                .accessibilityHidden(true)
+                            Text("library_quotes")
+                                .font(.body.weight(.medium))
+                            Spacer(minLength: 0)
+                            Text(quotes.userQuotes.count.formatted())
+                                .foregroundStyle(.secondary)
+                            Image(systemName: "chevron.right")
+                                .font(.footnote.weight(.semibold))
+                                .foregroundStyle(.secondary)
+                                .accessibilityHidden(true)
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.top, 12)
+                        .frame(minHeight: 54)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    Divider()
+
+                    if library.userBooks.isEmpty, let id = auth.currentUser?.id,
+                       !library.hasLoadedBooks(for: id) {
+                        if !library.loadFailed {
+                            ProgressView().frame(maxWidth: .infinity, minHeight: 140)
+                        }
+                    } else {
+                        LibraryBooksSectionView(books: library.userBooks, layout: layout, order: order)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 24)
+            }
+            .background(AppColors.background)
+            .navigationTitle("library_text_tab")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        LibraryLayoutPicker(layout: $layout)
+                        Picker("library_sort", selection: $order) {
+                            Label("library_recent", systemImage: "clock").tag(LibraryOrder.recent)
+                            Label("library_by_title", systemImage: "book").tag(LibraryOrder.title)
+                            Label("library_by_author", systemImage: "person").tag(LibraryOrder.author)
+                        }
+                        .pickerStyle(.inline)
+                    } label: {
+                        Label("library_options", systemImage: "ellipsis")
                     }
                 }
             }
             .libraryData()
         }
+    }
+}
+
+struct LibraryLayoutPicker: View {
+    @Binding var layout: LibraryLayout
+
+    var body: some View {
+        Picker("library_view", selection: $layout) {
+            Label("library_grid", systemImage: "square.grid.2x2").tag(LibraryLayout.grid)
+            Label("library_list", systemImage: "list.bullet").tag(LibraryLayout.list)
+            Label("library_carousel", systemImage: "rectangle.portrait.on.rectangle.portrait")
+                .tag(LibraryLayout.carousel)
+        }
+        .pickerStyle(.inline)
     }
 }
 

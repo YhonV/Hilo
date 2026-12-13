@@ -98,6 +98,9 @@ final class QuoteViewModel {
 
     func updateQuoteTemplate(quoteId: UUID, templateId: Int) async throws {
         let updatedQuote = try await quoteService.updateQuoteTemplate(quoteId: quoteId, templateId: templateId)
+        guard updatedQuote.id == quoteId, updatedQuote.templateId == templateId else {
+            throw URLError(.badServerResponse)
+        }
 
         didWrite(bookID: updatedQuote.userBookId)
         if let index = quotes.firstIndex(where: { $0.id == quoteId }) {

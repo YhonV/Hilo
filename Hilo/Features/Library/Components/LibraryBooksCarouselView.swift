@@ -1,76 +1,54 @@
-//
-//  LibraryBooksCarouselView.swift
-//  Hilo
-//
-//  Created by Cactu on 18-09-26.
-//
-
 import SwiftUI
 
 struct LibraryBooksCarouselView: View {
-    
     let userLibraryBooks: [UserLibraryBook]
-    
+
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: 12) {
+            LazyHStack(alignment: .top, spacing: 22) {
                 ForEach(userLibraryBooks, id: \.userBookId) { book in
-                    let authors = book.book.bookAuthors
-                        .map { $0.author.name }
-                        .joined(separator: ", ")
-                    NavigationLink {
-                        LibraryBookDetailView(bookDetail: book)
-                    } label: {
-                        HStack(alignment: .top, spacing: 12) {
-                            // MARK: - Portada del libro
-                            BookCoverView(
-                                url: book.edition.coverUrl ?? "",
-                                width: 90,
-                                height: 130
-                            )
-                            
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text(book.book.title)
-                                    .font(.title2)
-                                    .fontWeight(.semibold)
-                                    .lineLimit(2, reservesSpace: true)
-                                
-                                Text(authors.isEmpty ? String(localized: "book_unknown_author") : authors)
-                                    .font(.callout)
-                                    .foregroundStyle(AppColors.secondaryText)
-                                    .lineLimit(1)
-                                
-                                if let currentPage = book.currentPage,
-                                   let totalPages = book.edition.numberOfPages, totalPages > 0 {
-                                    
-                                    let progress = min(Double(currentPage) / Double(totalPages),1.0)
-                                    let progressPercentage = Int(progress * 100)
-                                    
-                                    Text(String(format: String(localized: "reading_progress_percentage"), progressPercentage))
-                                        .font(.subheadline)
-                                        .foregroundStyle(AppColors.secondaryText)
-                                    
-                                    ProgressView(value: progress)
-                                        .tint(AppColors.accent)
-                                    
-                                    Text(String(format: String(localized: "reading_page_position"), currentPage, totalPages))
-                                        .font(.footnote)
-                                        .foregroundStyle(AppColors.secondaryText)
-                                } else if let currentPage = book.currentPage {
-                                    Text(String(format: String(localized: "reading_page_number"), currentPage))
-                                        .font(.footnote)
-                                        .foregroundStyle(AppColors.secondaryText)
-                                }
-                            }
-                            .frame(maxWidth: .infinity, alignment: .leading)
+                    LibraryBookRow(book: book, coverWidth: 100)
+                        .containerRelativeFrame(.horizontal) { width, _ in
+                            min(360, max(0, width - 32))
                         }
-                        .frame(width: 320, alignment: .leading)
-                    }
                 }
             }
+            .scrollTargetLayout()
         }
-        .contentMargins(.leading, 0, for: .scrollContent)
-        .contentMargins(.trailing, 12, for: .scrollContent)
-        .defaultScrollAnchor(.leading)
+        .scrollTargetBehavior(.viewAligned)
+        .scrollClipDisabled()
+    }
+}
+
+struct LibraryBookRow: View {
+    let book: UserLibraryBook
+    var coverWidth: CGFloat = 64
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        NavigationLink {
+            LibraryBookDetailView(bookDetail: book)
+        } label: {
+            let layout = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+                : AnyLayout(HStackLayout(spacing: 16))
+            layout {
+                ShelfBookCover(url: book.edition.coverUrl, title: book.book.title,
+                               authors: book.authorLine, width: coverWidth)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(book.book.title)
+                        .font(.headline)
+                        .lineLimit(typeSize.isAccessibilitySize ? nil : 3)
+                    Text(book.authorLine)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    LibraryBookStatus(book: book)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .multilineTextAlignment(.leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 }

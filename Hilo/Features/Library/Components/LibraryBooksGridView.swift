@@ -2,63 +2,73 @@ import SwiftUI
 
 struct LibraryBooksGridView: View {
     let books: [UserLibraryBook]
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var columns: [GridItem] {
-        if dynamicTypeSize.isAccessibilitySize {
-            return [GridItem(.adaptive(minimum: 260), spacing: 12, alignment: .top)]
+        if typeSize.isAccessibilitySize {
+            return [GridItem(.adaptive(minimum: 240), spacing: 18, alignment: .top)]
         }
-        if horizontalSizeClass == .compact {
-            let count = dynamicTypeSize >= .xxLarge ? 2 : 3
-            return Array(repeating: GridItem(.flexible(), spacing: 12, alignment: .top), count: count)
+        if sizeClass == .compact {
+            return Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .top),
+                         count: typeSize >= .xxLarge ? 2 : 3)
         }
-        return [GridItem(.adaptive(minimum: 140), spacing: 16, alignment: .top)]
+        return [GridItem(.adaptive(minimum: 140), spacing: 18, alignment: .top)]
     }
 
     var body: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: 18) {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: 22) {
             ForEach(books, id: \.userBookId) { book in
                 NavigationLink {
                     LibraryBookDetailView(bookDetail: book)
                 } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        BookCoverView(
-                            url: book.edition.coverUrl ?? "",
-                            width: 110,
-                            height: 180
-                        )
-                            .accessibilityHidden(true)
-
-                        Text(book.book.title)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(AppColors.titles)
-                            .lineLimit(2, reservesSpace: true)
-
-                        let authors = book.book.bookAuthors.map { $0.author.name }.joined(separator: ", ")
-                        Text(authors.isEmpty ? String(localized: "book_unknown_author") : authors)
-                            .font(.caption2)
-                            .foregroundStyle(AppColors.secondaryText)
-                            .lineLimit(1)
-
-                        if let page = book.currentPage {
-                            if let total = book.edition.numberOfPages, total > 0 {
-                                ProgressView(value: min(max(Double(page) / Double(total), 0), 1))
-                                    .tint(AppColors.accent)
-                                Text(String(format: String(localized: "reading_progress_percentage"), Int(min(max(Double(page) / Double(total), 0), 1) * 100)))
-                                    .font(.caption2)
-                                    .foregroundStyle(AppColors.secondaryText)
-                            } else {
-                                Text(String(format: String(localized: "reading_page_number"), page))
-                                    .font(.caption2)
-                                    .foregroundStyle(AppColors.secondaryText)
+                    VStack(alignment: .leading, spacing: 9) {
+                        Color.clear.aspectRatio(2.0 / 3, contentMode: .fit)
+                            .frame(maxWidth: typeSize.isAccessibilitySize ? 152 : .infinity)
+                            .overlay {
+                                GeometryReader { proxy in
+                                    ShelfBookCover(url: book.edition.coverUrl, title: book.book.title,
+                                                   authors: book.authorLine, width: proxy.size.width)
+                                }
                             }
+                        if typeSize.isAccessibilitySize {
+                            Text(book.book.title).font(.headline)
+                            Text(book.authorLine).foregroundStyle(.secondary)
                         }
+                        LibraryBookStatus(book: book)
                     }
-                    .frame(maxWidth: .infinity, alignment: .topLeading)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(Text(book.book.title + ", " + book.authorLine))
+                .accessibilityValue(Text(book.libraryStatusText))
             }
         }
+    }
+}
+
+struct LibraryBookStatus: View {
+    let book: UserLibraryBook
+
+    var body: some View {
+        HStack(spacing: 6) {
+            if let fraction = book.readingFraction {
+                Text(fraction, format: .percent.precision(.fractionLength(0)))
+                    .foregroundStyle(AppColors.accent)
+                    .monospacedDigit()
+                ProgressView(value: fraction)
+                    .tint(AppColors.accent)
+                    .accessibilityHidden(true)
+            } else {
+                if book.statusId == BookStatus.read.id {
+                    Image(systemName: "checkmark").accessibilityHidden(true)
+                }
+                Text(book.libraryStatusText)
+            }
+        }
+        .font(.caption.weight(.medium))
+        .foregroundStyle(.secondary)
     }
 }

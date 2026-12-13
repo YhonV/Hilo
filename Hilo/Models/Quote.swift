@@ -6,7 +6,7 @@
 //
 import SwiftUI
 
-nonisolated struct Quote: Decodable {
+nonisolated struct Quote: Decodable, Identifiable {
     var id: UUID
     var userBookId: UUID
     var content: String

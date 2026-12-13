@@ -337,9 +337,8 @@ final class CalendarViewModel: ObservableObject {
 
         let date = isExpanded ? displayedMonth : referenceDate
 
-        return formatter
-            .string(from: date)
-            .capitalized
+        let name = formatter.string(from: date)
+        return name.prefix(1).uppercased() + name.dropFirst()
     }
 
     func dayTitle(_ date: Date) -> String {

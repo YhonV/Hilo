@@ -36,24 +36,37 @@ struct ShareTemplateDefinition: Identifiable, Hashable {
     let isDefault: Bool
     let imageURL: URL?
 
+    static func resolve(_ id: Int?, in catalog: [Self]) -> Self? {
+        catalog.first { $0.id == id } ?? catalog.first { $0.isDefault } ?? catalog.first
+    }
+
     var kind: String { config.type.lowercased() }
 
     var colors: [Color] {
         (config.colors ?? []).compactMap(Color.init(hexString:))
     }
 
-    var icon: String {
-        switch kind {
-        case "cover_dynamic": return "wand.and.stars"
-        case "image": return "photo"
-        default: return "paintpalette"
-        }
+    var backgroundColors: [Color] {
+        colors.isEmpty ? CoverPalette.fallback : colors
+    }
+
+    var imageOverlay: Color {
+        (config.overlayColor.flatMap(Color.init(hexString:)) ?? .black)
+            .opacity(config.overlayOpacity ?? 0.2)
     }
 
     var title: String {
-        name.hasPrefix("quote_template_")
-            ? String(localized: String.LocalizationValue(name))
-            : name
+        switch name {
+        case "Book colors": String(localized: "quote_template_book_colors")
+        case "Warm paper": String(localized: "quote_template_paper")
+        case "Midnight": String(localized: "quote_template_midnight")
+        case "Terracotta": String(localized: "quote_template_clay")
+        case "Ocean": String(localized: "quote_template_ocean")
+        case "Sage": String(localized: "quote_template_sage")
+        case "Paper texture": String(localized: "quote_template_paper_texture")
+        case "Night texture": String(localized: "quote_template_night_texture")
+        default: name.hasPrefix("quote_template_") ? String(localized: String.LocalizationValue(name)) : name
+        }
     }
 
     var foregroundColor: Color {
@@ -67,7 +80,6 @@ struct ShareTemplateDefinition: Identifiable, Hashable {
         isDefault = record.isDefault
         self.imageURL = imageURL
     }
-
 }
 
 extension Color {

@@ -137,6 +137,7 @@ class AuthViewModel {
         }
 
         deletedAccountID = id
+        UserDefaults.standard.removeObject(forKey: ProfileChoices.key(for: id))
         ReadingReminderService.shared.setUser(nil)
         WeeklyGoalReminderService.shared.setUser(nil)
         let prefixes = ["readingReminder.\(id.uuidString).", "weeklyGoal.\(id.uuidString)."]

@@ -11,6 +11,7 @@ struct CalendarDayCell: View {
     let date: Date
     let books: [CalendarBook]
     let activityCount: Int
+    let showsCovers: Bool
     let action: () -> Void
     private var isToday: Bool {
         Calendar.autoupdatingCurrent.isDateInToday(date)
@@ -34,12 +35,14 @@ struct CalendarDayCell: View {
                 Text(dayNumber.formatted())
                     .font(.caption)
                     .fontWeight(isToday ? .bold : .medium)
-                    .foregroundStyle(isToday ? .white : .primary)
+                    .foregroundStyle(isToday ? AppColors.background : Color.primary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
                     .frame(width: 24, height: 24)
                     .background {
                         if isToday {
                             Circle()
-                                .fill(Color.accentColor)
+                                .fill(AppColors.accent)
                         }
                     }
                 if let book = books.first {
@@ -74,14 +77,14 @@ struct CalendarDayCell: View {
                         }
                     }
 
-                } else {
+                } else if showsCovers {
 
                     Color.clear
                         .frame(width: 28, height: 38)
                 }
             }
             .frame(maxWidth: .infinity)
-            .frame(height: 58)
+            .frame(height: showsCovers ? 66 : 44)
             .contentShape(Rectangle())
         }
         .buttonStyle(CalendarDayButtonStyle())

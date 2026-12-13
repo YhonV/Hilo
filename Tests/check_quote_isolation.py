@@ -21,7 +21,11 @@ struct EditionInfo { let coverUrl: String?; let numberOfPages: Int? }
     func saveQuote(request: CreateQuoteParams) async throws -> Quote { fatalError("unused") }
     func deleteQuote(quoteId: UUID) async throws {}
     func updateQuote(quoteId: UUID, request: UpdateQuoteParams) async throws -> Quote { fatalError("unused") }
-    func updateQuoteTemplate(quoteId: UUID, templateId: Int) async throws -> Quote { fatalError("unused") }
+    static var templateResponse: Quote?
+    func updateQuoteTemplate(quoteId: UUID, templateId: Int) async throws -> Quote {
+        guard let response = Self.templateResponse else { throw URLError(.notConnectedToInternet) }
+        return response
+    }
     func getAllQuotes(userId: UUID) async throws -> [Quote] { [] }
 }
 """
@@ -52,6 +56,35 @@ source += r"""
         QuoteService.pending.removeValue(forKey: a)!.resume(returning: [qa])
         try await retry.value
         assert(vm.quotes.count == 2, "Reload must not duplicate quotes")
+        var joined = qa
+        joined.bookContext = QuoteBookContext(book: QuoteBookInfo(title: "Book"), edition: nil)
+        vm.userQuotes = [joined, qb]
+        let before = vm.revision
+        var wrongQuote = qb
+        wrongQuote.templateId = 5
+        for response in [nil, qa, wrongQuote] {
+            QuoteService.templateResponse = response
+            do {
+                try await vm.updateQuoteTemplate(quoteId: qa.id, templateId: 5)
+                fatalError("Unconfirmed template update must fail")
+            } catch let error as URLError {
+                assert(error.code == (response == nil ? .notConnectedToInternet : .badServerResponse))
+            }
+            assert(vm.revision == before)
+            assert(vm.userQuotes.allSatisfy { $0.templateId == nil })
+            assert(vm.quotes.allSatisfy { $0.templateId == nil })
+        }
+        var confirmed = qa
+        confirmed.templateId = 5
+        QuoteService.templateResponse = confirmed
+        try await vm.updateQuoteTemplate(quoteId: qa.id, templateId: 5)
+        assert(vm.revision == before + 1)
+        assert(vm.userQuotes[0].bookContext?.book?.title == "Book")
+        for items in [vm.userQuotes, vm.quotes] {
+            assert(items.first { $0.id == qa.id }?.templateId == 5)
+            assert(items.first { $0.id == qb.id }?.templateId == nil)
+        }
+        print("PASS: template failure, mismatched responses, retry and book metadata")
         try await vm.deleteQuote(quoteId: qa.id)
         assert(vm.quotes.map(\.id) == [qb.id])
         print("PASS: out-of-order book loads, reload without duplicates, deletion isolation")

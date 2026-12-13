@@ -7,6 +7,7 @@ struct CalendarView: View {
     @ObservedObject var viewModel: CalendarViewModel
     @Environment(LibraryViewModel.self) private var library
     @Environment(QuoteViewModel.self) private var quotes
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedDay: SelectedCalendarDay?
 
     private let columns = Array(
@@ -51,7 +52,6 @@ struct CalendarView: View {
                 calendarGrid
             }
         }
-        .padding(.vertical, 12)
         .animation(
             .smooth(duration: 0.35),
             value: viewModel.isExpanded
@@ -77,72 +77,51 @@ struct CalendarView: View {
 
     private var calendarHeader: some View {
 
-        HStack(spacing: 12) {
-
+        let layout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             VStack(alignment: .leading, spacing: 4) {
-
-                Text(String(localized: "calendar_title"))
-                    .font(.headline)
-
+                Text("home_activity")
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
                 Text(viewModel.monthTitle)
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .contentTransition(.numericText())
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-            Spacer()
-
-            HStack(spacing: 4) {
-
-                // Mes o semana anterior
+            HStack(spacing: 0) {
                 Button {
-                    Task {
-                        await viewModel.navigate(by: -1)
-                    }
+                    Task { await viewModel.navigate(by: -1) }
                 } label: {
-                    Image(systemName: "chevron.left")
-                        .frame(width: 32, height: 36)
+                    Image(systemName: "chevron.left").frame(width: 44, height: 44)
                 }
+                .accessibilityLabel("home_calendar_previous")
 
-                // Mes o semana siguiente
                 Button {
-                    Task {
-                        await viewModel.navigate(by: 1)
-                    }
+                    Task { await viewModel.navigate(by: 1) }
                 } label: {
-                    Image(systemName: "chevron.right")
-                        .frame(width: 32, height: 36)
+                    Image(systemName: "chevron.right").frame(width: 44, height: 44)
                 }
+                .accessibilityLabel("home_calendar_next")
 
-                // Expandir / contraer
                 Button {
-                    Task {
-                        await viewModel.toggleExpanded()
-                    }
+                    Task { await viewModel.toggleExpanded() }
                 } label: {
-                    Image(
-                        systemName: viewModel.isExpanded
-                            ? "chevron.up"
-                            : "chevron.down"
-                    )
-                    .frame(width: 32, height: 36)
-                    .contentTransition(.symbolEffect(.replace))
+                    Image(systemName: viewModel.isExpanded ? "chevron.up" : "chevron.down")
+                        .frame(width: 44, height: 44)
+                        .contentTransition(.symbolEffect(.replace))
                 }
-                .accessibilityLabel(
-                    viewModel.isExpanded
-                        ? String(localized: "calendar_collapse")
-                        : String(localized: "calendar_expand")
-                )
+                .accessibilityLabel(viewModel.isExpanded
+                    ? String(localized: "calendar_collapse") : String(localized: "calendar_expand"))
             }
             .buttonStyle(.plain)
-            .foregroundStyle(.primary)
-            .glassEffect(.regular, in: .capsule)
+            .foregroundStyle(AppColors.accent)
             .disabled(viewModel.isLoading)
         }
-        .sensoryFeedback(
-            .selection,
-            trigger: viewModel.isExpanded
-        )
+        .sensoryFeedback(.selection, trigger: viewModel.isExpanded)
     }
 
     // MARK: - Encabezado de semana
@@ -183,7 +162,8 @@ struct CalendarView: View {
                     CalendarDayCell(
                         date: date,
                         books: viewModel.books(on: date),
-                        activityCount: viewModel.activities(on: date).count
+                        activityCount: viewModel.activities(on: date).count,
+                        showsCovers: !viewModel.activities.isEmpty
                     ) {
                         selectedDay = SelectedCalendarDay(date: date)
                     }
@@ -191,7 +171,7 @@ struct CalendarView: View {
                 } else {
 
                     Color.clear
-                        .frame(height: 58)
+                        .frame(height: viewModel.activities.isEmpty ? 44 : 66)
                 }
             }
         }
